@@ -1,0 +1,97 @@
+{
+ "128": {
+  "dual": 1,
+  "kb": 2,
+  "mc": 2,
+  "opk": 16,
+  "pf": 0,
+  "rg": 2,
+  "sched": "items",
+  "wn_dn": 2,
+  "wn_gu": 2
+ },
+ "16": {
+  "dual": 0,
+  "kb": 2,
+  "mc": 1,
+  "opk": 16,
+  "pf": 0,
+  "sched": "items"
+ },
+ "192": {
+  "dual": 1,
+  "kb": 2,
+  "mc": 2,
+  "opk": 16,
+  "pf": 0,
+  "rg": 2,
+  "sched": "items",
+  "wn_dn": 2,
+  "wn_gu": 2
+ },
+ "24": {
+  "dual": 0,
+  "kb": 2,
+  "mc": 1,
+  "opk": 16,
+  "pf": 0,
+  "sched": "items"
+ },
+ "256": {
+  "dual": 1,
+  "kb": 2,
+  "mc": 2,
+  "opk": 16,
+  "pf": 0,
+  "rg": 2,
+  "sched": "items",
+  "wn_dn": 2,
+  "wn_gu": 2
+ },
+ "32": {
+  "dual": 0,
+  "kb": 2,
+  "mc": 1,
+  "opk": 16,
+  "pf": 0,
+  "sched": "items"
+ },
+ "48": {
+  "dual": 0,
+  "kb": 2,
+  "mc": 1,
+  "opk": 16,
+  "pf": 0,
+  "sched": "items"
+ },
+ "64": {
+  "dual": 1,
+  "kb": 2,
+  "mc": 2,
+  "opk": 16,
+  "pf": 0,
+  "rg": 2,
+  "sched": "items",
+  "wn_dn": 2,
+  "wn_gu": 2
+ },
+ "8": {
+  "dual": 0,
+  "kb": 2,
+  "mc": 1,
+  "opk": 16,
+  "pf": 0,
+  "sched": "items"
+ },
+ "96": {
+  "dual": 1,
+  "kb": 2,
+  "mc": 2,
+  "opk": 16,
+  "pf": 0,
+  "rg": 2,
+  "sched": "items",
+  "wn_dn": 2,
+  "wn_gu": 2
+ }
+}

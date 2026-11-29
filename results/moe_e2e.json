@@ -1,0 +1,189 @@
+{
+  "env": {
+    "hw_model": "Mac17,2",
+    "chip": "Apple M5",
+    "macos": "26.6.2",
+    "mlx": "0.32.5",
+    "device": {
+      "device_name": "Apple M5",
+      "max_recommended_working_set_size": 26800603136,
+      "memory_size": 34359738368,
+      "architecture": "applegpu_g17g",
+      "max_buffer_length": 20100448256,
+      "resource_limit": 499000
+    },
+    "power": "Now drawing from 'AC Power'",
+    "lowpowermode": "lowpowermode         0",
+    "time": "2026-11-29T11:08:51"
+  },
+  "rows": [
+    {
+      "P": 0,
+      "S": 8,
+      "stock_ms": 56.06341699967743,
+      "custom_ms": 42.71287499977916,
+      "stock_vs_ref": {
+        "rel_rms": 0.010335980914533138,
+        "argmax": 1.0
+      },
+      "custom_vs_ref": {
+        "rel_rms": 0.01075286790728569,
+        "argmax": 1.0
+      }
+    },
+    {
+      "P": 0,
+      "S": 16,
+      "stock_ms": 94.31708400006755,
+      "custom_ms": 53.41374999989057,
+      "stock_vs_ref": {
+        "rel_rms": 0.02904629521071911,
+        "argmax": 0.9375
+      },
+      "custom_vs_ref": {
+        "rel_rms": 0.028502222150564194,
+        "argmax": 0.9375
+      }
+    },
+    {
+      "P": 0,
+      "S": 32,
+      "stock_ms": 170.81633399993734,
+      "custom_ms": 66.54704199991102,
+      "stock_vs_ref": {
+        "rel_rms": 0.026598434895277023,
+        "argmax": 0.90625
+      },
+      "custom_vs_ref": {
+        "rel_rms": 0.02928989753127098,
+        "argmax": 0.90625
+      }
+    },
+    {
+      "P": 0,
+      "S": 64,
+      "stock_ms": 118.45312499917782,
+      "custom_ms": 87.94441699956224,
+      "stock_vs_ref": {
+        "rel_rms": 0.0878966748714447,
+        "argmax": 1.0
+      },
+      "custom_vs_ref": {
+        "rel_rms": 0.11825542896986008,
+        "argmax": 1.0
+      }
+    },
+    {
+      "P": 0,
+      "S": 128,
+      "stock_ms": 182.70770799972524,
+      "custom_ms": 133.14004099993326,
+      "stock_vs_ref": {
+        "rel_rms": 0.06391392648220062,
+        "argmax": 0.9921875
+      },
+      "custom_vs_ref": {
+        "rel_rms": 0.06031031534075737,
+        "argmax": 0.9765625
+      }
+    },
+    {
+      "P": 0,
+      "S": 256,
+      "stock_ms": 281.47962499951973,
+      "custom_ms": 201.2974999997823,
+      "stock_vs_ref": {
+        "rel_rms": 0.07942812889814377,
+        "argmax": 0.98828125
+      },
+      "custom_vs_ref": {
+        "rel_rms": 0.07637345790863037,
+        "argmax": 0.9921875
+      }
+    },
+    {
+      "P": 8192,
+      "S": 8,
+      "stock_ms": 66.37729199974274,
+      "custom_ms": 54.64870899959351,
+      "stock_vs_ref": {
+        "rel_rms": 0.013012964278459549,
+        "argmax": 1.0
+      },
+      "custom_vs_ref": {
+        "rel_rms": 0.025998573750257492,
+        "argmax": 1.0
+      }
+    },
+    {
+      "P": 8192,
+      "S": 16,
+      "stock_ms": 141.95379200009484,
+      "custom_ms": 104.07124999983353,
+      "stock_vs_ref": {
+        "rel_rms": 0.040047597140073776,
+        "argmax": 1.0
+      },
+      "custom_vs_ref": {
+        "rel_rms": 0.03799380362033844,
+        "argmax": 1.0
+      }
+    },
+    {
+      "P": 8192,
+      "S": 32,
+      "stock_ms": 221.64395799973136,
+      "custom_ms": 118.57099999997445,
+      "stock_vs_ref": {
+        "rel_rms": 0.023765690624713898,
+        "argmax": 1.0
+      },
+      "custom_vs_ref": {
+        "rel_rms": 0.024776926264166832,
+        "argmax": 1.0
+      }
+    },
+    {
+      "P": 8192,
+      "S": 64,
+      "stock_ms": 171.72795799979212,
+      "custom_ms": 136.48720800028968,
+      "stock_vs_ref": {
+        "rel_rms": 0.05445504188537598,
+        "argmax": 1.0
+      },
+      "custom_vs_ref": {
+        "rel_rms": 0.06219542399048805,
+        "argmax": 1.0
+      }
+    },
+    {
+      "P": 8192,
+      "S": 128,
+      "stock_ms": 267.8484159996515,
+      "custom_ms": 214.97808299955068,
+      "stock_vs_ref": {
+        "rel_rms": 0.07265888899564743,
+        "argmax": 1.0
+      },
+      "custom_vs_ref": {
+        "rel_rms": 0.08998706191778183,
+        "argmax": 1.0
+      }
+    },
+    {
+      "P": 8192,
+      "S": 256,
+      "stock_ms": 428.92254200069146,
+      "custom_ms": 350.23262499998964,
+      "stock_vs_ref": {
+        "rel_rms": 0.07848956435918808,
+        "argmax": 1.0
+      },
+      "custom_vs_ref": {
+        "rel_rms": 0.0821903645992279,
+        "argmax": 1.0
+      }
+    }
+  ]
+}

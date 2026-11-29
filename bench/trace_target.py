@@ -56,7 +56,7 @@ def main():
         mx.eval(model(mx.array(toks)[None], cache=cache)[:, -1])
 
     # warm up every shape we'll trace (kernel JIT/compile happens outside measured regions)
-    for n in (16, 63, 64, 512):
+    for n in (8, 16, 32, 63, 64, 128, 256, 512):
         fwd(make_prompt_cache(model), ids[:n])
 
     t_marker = marker()
@@ -87,6 +87,11 @@ def main():
                 for _ in generate_step(mx.array(ids[1000:1064]), model, max_tokens=1, prompt_cache=c):
                     break
             region(f"generate_step64@0#{r}", ttft, {"S": 64})
+
+    if "midsweep" in which:  # S where the MoE share was only inferred from wall time
+        for S in (8, 32, 128, 256):
+            for r in range(3):
+                region(f"fwd{S}@0#{r}", lambda S=S: fwd(make_prompt_cache(model), ids[1000:1000 + S]), {"S": S})
 
     if "prefill" in which:
         for r in range(2):
