@@ -354,6 +354,7 @@ OFFSETS = """
 ITEMS = """
     const uint e = thread_position_in_grid.x;
     const uint B = sorted_e_shape[0];
+    const uint NI = NE + (B + BLK - 1) / BLK;   // table size, from the runtime input length (no per-S compile)
     const uint a = lower_bound(sorted_e, B, e), b = lower_bound(sorted_e, B, e + 1);
     offs[2 * e] = a; offs[2 * e + 1] = b;
     const uint nb = (b - a + BLK - 1) / BLK;
@@ -462,7 +463,7 @@ def moe(sw, x, inds, scores, *, mc=None, mc_dn=None, wn_gu=None, wn_dn=None, kb=
     if sched == "items":
         def items(m):
             ni = E + -(-B // (16 * m))
-            return _kernel("items", 0)(inputs=[sorted_e], template=[("NE", E), ("BLK", 16 * m), ("NI", ni)],
+            return _kernel("items", 0)(inputs=[sorted_e], template=[("NE", E), ("BLK", 16 * m)],
                                        grid=(E, 1, 1), threadgroup=(E, 1, 1),
                                        output_shapes=[(2 * E,), (ni,)], output_dtypes=[mx.uint32, mx.uint32])
         offs, it_gu = items(mc * rg)

@@ -9,3 +9,4 @@ traces/
 .venv-dbg/
 mlx_dbg_build.log
 fixtures/
+data/
