@@ -1,0 +1,145 @@
+{
+  "env": {
+    "hw_model": "Mac17,2",
+    "chip": "Apple M5",
+    "macos": "26.6.2",
+    "mlx": "0.32.5",
+    "device": {
+      "device_name": "Apple M5",
+      "max_recommended_working_set_size": 26800603136,
+      "memory_size": 34359738368,
+      "architecture": "applegpu_g17g",
+      "max_buffer_length": 20100448256,
+      "resource_limit": 499000
+    },
+    "power": "Now drawing from 'AC Power'",
+    "lowpowermode": "lowpowermode         0",
+    "time": "2026-11-28T18:26:31"
+  },
+  "rounds": 1000,
+  "spin_limit": 1048576,
+  "rows": [
+    {
+      "tg": 256,
+      "G": 1,
+      "ok": true,
+      "count": 1000,
+      "aborts": 0,
+      "us_per_barrier": 1.0337627647278897,
+      "us_one_round": 456.7709984257817
+    },
+    {
+      "tg": 256,
+      "G": 2,
+      "ok": true,
+      "count": 2000,
+      "aborts": 0,
+      "us_per_barrier": 0.31254153787363526,
+      "us_one_round": 196.02050087996759
+    },
+    {
+      "tg": 256,
+      "G": 5,
+      "ok": true,
+      "count": 5000,
+      "aborts": 0,
+      "us_per_barrier": 0.30497197097086265,
+      "us_one_round": 194.95850028761197
+    },
+    {
+      "tg": 256,
+      "G": 10,
+      "ok": true,
+      "count": 10000,
+      "aborts": 0,
+      "us_per_barrier": 0.30482632800348447,
+      "us_one_round": 198.08300021395553
+    },
+    {
+      "tg": 256,
+      "G": 20,
+      "ok": true,
+      "count": 20000,
+      "aborts": 0,
+      "us_per_barrier": 0.3519764761478911,
+      "us_one_round": 199.1045010072412
+    },
+    {
+      "tg": 256,
+      "G": 40,
+      "ok": true,
+      "count": 40000,
+      "aborts": 0,
+      "us_per_barrier": 0.5677557565432435,
+      "us_one_round": 195.16649990691803
+    },
+    {
+      "tg": 256,
+      "G": 80,
+      "ok": true,
+      "count": 80000,
+      "aborts": 0,
+      "us_per_barrier": 0.9960375381113906,
+      "us_one_round": 201.89599854347762
+    },
+    {
+      "tg": 256,
+      "G": 160,
+      "ok": false,
+      "count": 218,
+      "aborts": 160
+    },
+    {
+      "tg": 1024,
+      "G": 1,
+      "ok": true,
+      "count": 1000,
+      "aborts": 0,
+      "us_per_barrier": 0.3043468467666543,
+      "us_one_round": 197.1455003513256
+    },
+    {
+      "tg": 1024,
+      "G": 2,
+      "ok": true,
+      "count": 2000,
+      "aborts": 0,
+      "us_per_barrier": 0.3323328344920954,
+      "us_one_round": 201.0414991673315
+    },
+    {
+      "tg": 1024,
+      "G": 5,
+      "ok": true,
+      "count": 5000,
+      "aborts": 0,
+      "us_per_barrier": 0.3632172170487625,
+      "us_one_round": 199.87500127172098
+    },
+    {
+      "tg": 1024,
+      "G": 10,
+      "ok": true,
+      "count": 10000,
+      "aborts": 0,
+      "us_per_barrier": 0.3514349380573556,
+      "us_one_round": 209.52099839632865
+    },
+    {
+      "tg": 1024,
+      "G": 20,
+      "ok": true,
+      "count": 20000,
+      "aborts": 0,
+      "us_per_barrier": 0.5181641659196662,
+      "us_one_round": 199.77049851149786
+    },
+    {
+      "tg": 1024,
+      "G": 40,
+      "ok": false,
+      "count": 54,
+      "aborts": 40
+    }
+  ]
+}
