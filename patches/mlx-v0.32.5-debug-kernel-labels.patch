@@ -1,0 +1,44 @@
+diff --git a/mlx/backend/metal/device.cpp b/mlx/backend/metal/device.cpp
+index 100b74a..c3d20ef 100644
+--- a/mlx/backend/metal/device.cpp
++++ b/mlx/backend/metal/device.cpp
+@@ -847,6 +847,9 @@ NS::SharedPtr<MTL::ComputePipelineState> Device::get_kernel_(
+     }
+     throw std::runtime_error(msg.str());
+   }
++#ifdef MLX_METAL_DEBUG
++  CommandEncoder::debug_kernel_names()[kernel.get()] = name;
++#endif
+ 
+   return kernel;
+ }
+diff --git a/mlx/backend/metal/device.h b/mlx/backend/metal/device.h
+index c0ff6a3..4f3a743 100644
+--- a/mlx/backend/metal/device.h
++++ b/mlx/backend/metal/device.h
+@@ -59,8 +59,25 @@ class MLX_API CommandEncoder {
+ 
+   void set_compute_pipeline_state(MTL::ComputePipelineState* kernel) {
+     get_command_encoder()->setComputePipelineState(kernel);
++#ifdef MLX_METAL_DEBUG
++    // m5-megakernels profiling patch: label the encoder with the kernel names it runs
++    auto it = debug_kernel_names().find(kernel);
++    if (it != debug_kernel_names().end()) {
++      auto* enc = get_command_encoder();
++      std::string lab = enc->label() ? enc->label()->utf8String() : "";
++      lab = lab.empty() || lab.rfind("Compute Command", 0) == 0 ? it->second : lab + "+" + it->second;
++      enc->setLabel(NS::String::string(lab.c_str(), NS::UTF8StringEncoding));
++    }
++#endif
+   }
+ 
++#ifdef MLX_METAL_DEBUG
++  static std::unordered_map<const void*, std::string>& debug_kernel_names() {
++    static std::unordered_map<const void*, std::string> names;
++    return names;
++  }
++#endif
++
+   template <typename Vec, typename = std::enable_if_t<is_vector_v<Vec>>>
+   void set_vector_bytes(const Vec& vec, size_t nelems, int idx) {
+     using T = typename Vec::value_type;

@@ -5,3 +5,6 @@ __pycache__/
 *.gputrace
 results/raw/
 build.log
+traces/
+.venv-dbg/
+mlx_dbg_build.log
