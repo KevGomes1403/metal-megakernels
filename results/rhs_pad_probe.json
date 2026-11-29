@@ -1,0 +1,91 @@
+{
+  "env": {
+    "hw_model": "Mac17,2",
+    "chip": "Apple M5",
+    "macos": "26.6.2",
+    "mlx": "0.32.5",
+    "device": {
+      "device_name": "Apple M5",
+      "max_recommended_working_set_size": 26800603136,
+      "memory_size": 34359738368,
+      "architecture": "applegpu_g17g",
+      "max_buffer_length": 20100448256,
+      "resource_limit": 499000
+    },
+    "power": "Now drawing from 'AC Power'",
+    "lowpowermode": "lowpowermode         0",
+    "time": "2026-11-28T19:22:01"
+  },
+  "rows": [
+    {
+      "n": 8,
+      "mlx_s": 0.05250849999720231,
+      "padded_s": 0.07404883400158724,
+      "max_abs_dlogit": 0.25,
+      "argmax_same": true
+    },
+    {
+      "n": 16,
+      "mlx_s": 0.08638158300163923,
+      "padded_s": 0.08319229100015946,
+      "max_abs_dlogit": 0.375,
+      "argmax_same": true
+    },
+    {
+      "n": 24,
+      "mlx_s": 0.12275683299958473,
+      "padded_s": 0.09175629099991056,
+      "max_abs_dlogit": 0.4482421875,
+      "argmax_same": false
+    },
+    {
+      "n": 32,
+      "mlx_s": 0.15347400000246125,
+      "padded_s": 0.09234262500103796,
+      "max_abs_dlogit": 0.375,
+      "argmax_same": true
+    },
+    {
+      "n": 48,
+      "mlx_s": 0.2193405839971092,
+      "padded_s": 0.09857541599922115,
+      "max_abs_dlogit": 0.5625,
+      "argmax_same": true
+    },
+    {
+      "n": 56,
+      "mlx_s": 0.2529700410013902,
+      "padded_s": 0.10211279199938872,
+      "max_abs_dlogit": 0.5,
+      "argmax_same": true
+    },
+    {
+      "n": 63,
+      "mlx_s": 0.2817492909998691,
+      "padded_s": 0.10586654100188753,
+      "max_abs_dlogit": 1.09375,
+      "argmax_same": true
+    },
+    {
+      "n": 64,
+      "mlx_s": 0.10635566700148047,
+      "padded_s": 0.10690320800131303,
+      "max_abs_dlogit": 0.0,
+      "argmax_same": true
+    },
+    {
+      "n": 96,
+      "mlx_s": 0.14051770899823168,
+      "padded_s": 0.1405958750001446,
+      "max_abs_dlogit": 0.0,
+      "argmax_same": true
+    },
+    {
+      "n": 128,
+      "mlx_s": 0.1618912919984723,
+      "padded_s": 0.16187970800092444,
+      "max_abs_dlogit": 0.0,
+      "argmax_same": true
+    }
+  ]
+}
