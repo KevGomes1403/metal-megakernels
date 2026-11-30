@@ -31,6 +31,7 @@ from mlx_lm.models.inkling2 import layers as Lm
 from .inkling_attention import pad_rel_proj, relative_attention_nax
 from .inkling_decode_attn import MAXS as DEC_1P_MAXS, decode_attention, decode_attention_1p
 from .inkling_decode_moe import moe_decode
+from .inkling_moe_prefill import gate_up_swiglu
 
 TG = 256
 
@@ -47,6 +48,8 @@ SMALL_L = 8   # decode-shaped message path (gate_small, depth_attn)   # GEMV MoE
 EPS = 1e-6
 
 HEADER = """
+// Sum N values over the threadgroup: simdgroup partials, then simdgroup 0 reduces
+// each value with one simd_sum (W <= 32), and every thread reads the N results.
 template <int TG, int N>
 inline void block_sums(thread float* v, threadgroup float* buf, uint lane, uint sg) {
     constexpr int W = TG / 32;
@@ -55,11 +58,14 @@ inline void block_sums(thread float* v, threadgroup float* buf, uint lane, uint 
         if (lane == 0) buf[i * W + sg] = s;
     }
     threadgroup_barrier(mem_flags::mem_threadgroup);
-    for (int i = 0; i < N; i++) {
-        float s = 0.0f;
-        for (int k = 0; k < W; k++) s += buf[i * W + k];
-        v[i] = s;
+    if (sg == 0) {
+        for (int i = 0; i < N; i++) {
+            const float t = simd_sum(int(lane) < W ? buf[i * W + lane] : 0.0f);
+            if (lane == 0) buf[i * W] = t;
+        }
     }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    for (int i = 0; i < N; i++) v[i] = buf[i * W];
     threadgroup_barrier(mem_flags::mem_threadgroup);
 }
 """
@@ -144,6 +150,9 @@ def _src(body, D, extra=""):
 # MSG=1: out ai (Q, L, D) f32, gin (3, L, 2D) bf16 = [rms(h_g), rms(m_g)], h_g = ai[Q == 1 ? 0 : g]
 _ATTN_IN = """
     float xr[E];
+#if NOATT
+    float att[1][E];
+#endif
     {
         float ss[1] = {0.0f};
         for (int j = 0; j < E; j++) {
@@ -155,14 +164,19 @@ _ATTN_IN = """
         const float rn = metal::precise::rsqrt(ss[0] / D + EPS_);
         for (int j = 0; j < E; j++) {
             const int d = tid + j * TG;
+#if NOATT
+            att[0][j] = xr[j];             // no depth attention: the layer input itself
+#endif
             xr[j] *= rn;
-            if (d < D) nr[row * D + d] = xr[j];
+            if (WRITE_NR && d < D) nr[row * D + d] = xr[j];
         }
     }
+#if !NOATT
 #define BLK(i, d) blocks[(size_t(i) * L + row) * D + (d)]
 #define PART xr
 #define DQ dq
 """ + DEPTH + """
+#endif
 #if MSG == 0
 """ + _rms("att", "Q") + """
     for (int qq = 0; qq < Q; qq++)
@@ -211,18 +225,24 @@ def _get(name, key, make):
     return _K[k]
 
 
-def attn_in(x, blocks, dq, lnw, msgs):
+def attn_in(x, blocks, dq, lnw, msgs, write_nr=True):
+    """blocks None: the layer has no depth-attention input (layer 0), s = ln(x)."""
     L, D = x.shape
-    K, Q, msg = blocks.shape[0], dq.shape[0], msgs is not None
-    ker = _get("attn_in", msg, lambda: _kernel(
-        f"ink_attn_in_{int(msg)}", ["x", "blocks", "dq", "lnw", "msgs"],
-        ["nr", "ai", "gin"] if msg else ["nr", "s"], _ATTN_IN, D, f"#define MSG {int(msg)}\n"))
+    noatt = blocks is None
+    if noatt:
+        blocks, dq = x, lnw
+    K, Q, msg = (0 if noatt else blocks.shape[0]), dq.shape[0], msgs is not None
+    ker = _get("attn_in", (msg, noatt), lambda: _kernel(
+        f"ink_attn_in_{int(msg)}{int(noatt)}", ["x", "blocks", "dq", "lnw", "msgs"],
+        ["nr", "ai", "gin"] if msg else ["nr", "s"], _ATTN_IN, D,
+        f"#define MSG {int(msg)}\n#define NOATT {int(noatt)}\n"))
+    nrs = (L, D) if write_nr else (1, 1)
     if msg:
-        shapes, dts = [(L, D), (Q, L, D), (3, L, 2 * D)], [mx.float32, mx.float32, mx.bfloat16]
+        shapes, dts = [nrs, (Q, L, D), (3, L, 2 * D)], [mx.float32, mx.float32, mx.bfloat16]
     else:
-        shapes, dts = [(L, D), (Q, L, D)], [mx.float32, mx.bfloat16]
+        shapes, dts = [nrs, (Q, L, D)], [mx.float32, mx.bfloat16]
     return ker(inputs=[x, blocks, dq, lnw, msgs if msg else dq],
-               template=[("K", K), ("Q", Q), ("TG", _tg(L))],
+               template=[("K", K), ("Q", Q), ("TG", _tg(L)), ("WRITE_NR", write_nr)],
                grid=(L * _tg(L), 1, 1), threadgroup=(_tg(L), 1, 1), output_shapes=shapes, output_dtypes=dts)
 
 
@@ -692,16 +712,17 @@ def fast_layer(self, hidden_states, block_states, cache, messages):
           for c, c_dim in zip(conv.cache, (1024, 1024, D, D))]
     x = _row(hidden_states)
     msgs = _row(messages) if messages is not None else None
-    blocks = block_states.reshape(block_states.shape[0], L, D)
+    blocks = block_states.reshape(block_states.shape[0], L, D) if block_states is not None else None
     a = self.self_attn
     W, swa = p.W, p.swa
-    dq = self.attention_input.query.reshape(-1, D)
+    dq = self.attention_input.query.reshape(-1, D) if self.attention_input is not None else None
+    bnd = self.is_block_boundary
 
     # attention inputs; base[g] = first W row of the GEMM that produced group g
     if msgs is None:
-        nr, s = attn_in(x, blocks, dq, p.lnw, None)
+        nr, s = attn_in(x, blocks, dq, p.lnw, None, bnd)
     else:
-        nr, ai, gin = attn_in(x, blocks, dq, p.lnw, msgs)
+        nr, ai, gin = attn_in(x, blocks, dq, p.lnw, msgs, bnd)
         if L <= SMALL_L:
             s = gate_small(gin @ p.gd, p.gu.swapaxes(1, 2), ai, msgs, p.lnw3, 0)
         else:
@@ -757,8 +778,8 @@ def fast_layer(self, hidden_states, block_states, cache, messages):
 
     # post attention
     if self.is_block_boundary:
-        block_states = mx.concatenate([block_states, nr[None, None]])
-        blocks = block_states.reshape(block_states.shape[0], L, D)
+        block_states = nr[None, None] if block_states is None else mx.concatenate([block_states, nr[None, None]])
+        blocks = block_states.reshape(block_states.shape[0], L, D) if block_states is not None else None
     mq = self.mlp_input.query.reshape(-1, D)
     lnw = self.post_attention_layernorm.weight
     if msgs is None:
@@ -785,18 +806,24 @@ def fast_layer(self, hidden_states, block_states, cache, messages):
         conv[3] = _conv_tail(mo, st[3][None]) if hooked else nsm[None]
         conv.advance(L)
         return out[None], block_states
+    fused_gu = False
     if idx.size >= 64:   # sorted gather_qmm, as the stock Experts
         flat = idx.flatten()
-        order = mx.argsort(flat)
-        xs = h2[order // idx.shape[-1]][:, None, :]
+        order = mx.argsort(flat).astype(mx.uint32)
         sidx = flat[order]
-        inv = invert(order.astype(mx.uint32))
+        inv = invert(order)
         srt = True
+        fused_gu = ex.gate_up_proj.mode == "nvfp4" and "experts" not in ABLATE
+        if not fused_gu:
+            xs = h2[order // idx.shape[-1]][:, None, :]
     else:
         xs, sidx, srt = h2[:, None, None, :], idx, False
         inv = mx.arange(idx.size, dtype=mx.uint32)
     if "experts" in ABLATE:
         ys = mx.zeros((idx.size, D), mx.bfloat16)
+    elif fused_gu:   # row gather + gate_up + SwiGLU in one NAX kernel, then stock down
+        act = gate_up_swiglu(h2, order, sidx, ex.gate_up_proj, ex.act_fn.gate_softcap, ex.act_fn.up_softcap)
+        ys = ex.down_proj(act[:, None, :], sidx, sorted_indices=True)
     else:
         gu = ex.gate_up_proj(xs, sidx, sorted_indices=srt)
         ys = ex.down_proj(ex.act_fn(gu[..., 0::2], gu[..., 1::2]), sidx, sorted_indices=srt)
@@ -813,7 +840,7 @@ _orig_call = Lm.DecoderLayer.__call__
 def _call(self, hidden_states, block_states, *, cache=None, conv_mask=None, messages=None):
     B, L, _ = hidden_states.shape
     ok = (getattr(self, "_ink", None) is not None and B == 1 and L >= MIN_L and cache is not None
-          and conv_mask is None and block_states is not None and self.attention_input is not None
+          and conv_mask is None and (block_states is None) == (self.attention_input is None)
           and self.mlp.sharding_group is None and cache[1].lengths is None
           and type(cache[0]) in (KVCache, RotatingKVCache))
     if not ok:
@@ -823,8 +850,7 @@ def _call(self, hidden_states, block_states, *, cache=None, conv_mask=None, mess
 
 def patch(model):
     for layer in model.model.language_model.layers:
-        if layer.attention_input is not None:
-            layer._ink = _prep(layer)
+        layer._ink = _prep(layer)
     patch_call()
 
 
