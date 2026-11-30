@@ -98,9 +98,13 @@ def rollback(cache, windows, n_keep, n_new):
     for c in cache:
         kv, conv = c[0], c[1]
         if n_drop:
-            if isinstance(kv, RotatingKVCache):
+            if isinstance(kv, RotatingKVCache) and kv._idx != kv.keys.shape[2]:
+                # a one-token update writes in place; undo it while the buffer has not wrapped
+                assert n_new == 1 and kv.offset <= kv.max_size and kv._idx >= n_drop
+                kv.offset -= n_drop
+                kv._idx -= n_drop
+            elif isinstance(kv, RotatingKVCache):
                 # a multi-token update leaves the buffer in temporal order
-                assert kv._idx == kv.keys.shape[2]
                 kv.keys = kv.keys[..., : kv._idx - n_drop, :]
                 kv.values = kv.values[..., : kv._idx - n_drop, :]
                 kv.offset -= n_drop

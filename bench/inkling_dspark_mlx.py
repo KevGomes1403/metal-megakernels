@@ -3,7 +3,7 @@
 Greedy. For each prompt: DSpark decode (acceptance per round, tok/s) and, with --plain, plain
 greedy decode with the same target forward, to check the outputs match token for token.
 
-    third_party/mlx-lm-inkling/.venv/bin/python -m bench.inkling_dspark_mlx [--plain] [--limit N]
+    third_party/mlx-lm-inkling/.venv/bin/python -m bench.inkling_dspark_mlx [--plain] [--limit N] [--K 7] [--fused]
 """
 
 import argparse
@@ -41,8 +41,13 @@ def main():
     ap.add_argument("--plain", action="store_true", help="also run plain greedy decode and compare")
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--tag", default="k7")
+    ap.add_argument("--K", type=int, default=7, help="drafts per round")
+    ap.add_argument("--fused", action="store_true", help="kernels/inkling_prefill.py fused layers")
     a = ap.parse_args()
     model, tok = load(str(HF))
+    if a.fused:
+        from kernels.inkling_prefill import patch
+        patch(model)
     cfg = json.loads((HF / "config.json").read_text())["mtp_config"]
     drafter = DSparkDrafter(HF / "mtp.safetensors", model, cfg)
     eos = set(tok.eos_token_ids)
@@ -55,10 +60,10 @@ def main():
     if a.limit:
         todo = todo[: a.limit]
     # warm-up (kernels, compile caches)
-    generate_dspark(model, drafter, todo[0][1], 16, eos)
+    generate_dspark(model, drafter, todo[0][1], 16, eos, K=a.K)
     rs = []
     for i, (d, ids, max_tok, stop) in enumerate(todo):
-        toks, rounds, pre_s, dec_s = generate_dspark(model, drafter, list(ids), max_tok, stop)
+        toks, rounds, pre_s, dec_s = generate_dspark(model, drafter, list(ids), max_tok, stop, K=a.K)
         r = {"domain": d, "prompt_n": len(ids), "tokens": toks, "rounds": rounds, "prefill_s": pre_s, "decode_s": dec_s}
         line = (f"[mlx {a.tag}] {i + 1:2d}/{len(todo)} {d:9s} ctx {len(ids):5d} out {len(toks):3d} "
                 f"{(len(toks) - 1) / dec_s:5.1f} tok/s AL {1 + sum(rounds) / len(rounds):.2f} "

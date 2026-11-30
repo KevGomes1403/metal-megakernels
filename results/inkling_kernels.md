@@ -22,6 +22,39 @@ How the floors are built:
 - **Prefill:** experts at 15.5 TFLOP/s (808 ms); dense GEMMs at 15.5 TFLOP/s (342 ms); attention FLOPs (63 ms); fp32 glue traffic from the roofline tables (300 ms).
 - **Decode:** weight bytes per token (5.6 GB, 43.7 ms) plus KV bytes, at 128 GB/s.
 
+## DSpark speculative decoding (small-L verify path)
+
+**Verify forward at 512 context.** `target_forward` with a conv recorder and a rollback after each rep; median of 9.
+
+| L (tokens verified) | 1 | 2 | 4 | 8 | 16 |
+|---|---|---|---|---|---|
+| Stock (ms) | 55.7 | 73.8 | 102.6 | 147.5 | 246.6 |
+| Fused (ms) | 49.7 | 64.2 | 82.9 | **120.1** | 197.1 |
+
+- That is 10.1 ms per extra token at L=8, against 13.2 for stock.
+- On real text, the 64 (token, slot) pairs of an L=8 verify route to about 24 experts per layer. The floor for those experts is about 37 ms.
+- **MoE for L > 1:**
+  - gate_up is expert-grouped: a threadgroup per expert run dequantizes once for all its slots.
+  - down + combine is split by token, with the token on the fastest grid axis.
+  - On captured real routing this runs at about 1.75× the expert floor, against 2.25× for stock.
+
+**End to end** (`bench/inkling_dspark_mlx.py --fused`, 12 prompts: GSM8K + HumanEval, greedy, 384 tokens):
+
+| | tok/s | Accepted per round | ms/round |
+|---|---|---|---|
+| Plain greedy, fused | 19.6 | | |
+| **DSpark K=3, fused** | **26.6** (1.36× plain) | 2.89 | 105 |
+| DSpark K=7, fused | 24.6 | 3.53 | 143 |
+
+- Stock MLX earlier, on 34 prompts:
+
+  | | tok/s |
+  |---|---|
+  | Plain | 16.3 |
+  | DSpark K=7 | 15.8 |
+
+- Outputs differ from plain greedy only at bf16 near-ties, as before.
+
 ## Correctness
 
 The gate is the `--truth` mode. It runs the model with every float parameter in fp32 (the quantized experts stay as they are) on 2,048 tokens of real text, then compares both stock bf16 and the fused path against that reference.
