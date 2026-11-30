@@ -1,0 +1,295 @@
+{
+  "env": {
+    "hw_model": "Mac17,2",
+    "chip": "Apple M5",
+    "macos": "26.6.2",
+    "mlx": "0.32.5",
+    "device": {
+      "device_name": "Apple M5",
+      "max_recommended_working_set_size": 26800603136,
+      "memory_size": 34359738368,
+      "architecture": "applegpu_g17g",
+      "max_buffer_length": 20100448256,
+      "resource_limit": 499000
+    },
+    "power": "Now drawing from 'Battery Power'",
+    "lowpowermode": "lowpowermode         0",
+    "time": "2026-11-29T15:29:04"
+  },
+  "engine": "mlx",
+  "rows": {
+    "short": [
+      {
+        "ttft_s": 1.0877907919984864,
+        "itl_s": 0.0571765000013329,
+        "n_out": 97,
+        "usage": {
+          "prompt_tokens": 512,
+          "completion_tokens": 128,
+          "total_tokens": 640,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          }
+        },
+        "text": ",    25,    27,    30,    32,    35,    37,    40,    42,\n            45,    47,    50,    52,    55,    57,    60,    62,    65,    67,    70,    72,    75,    77,    80,    82,\n            85,    87,    90,    92,    95,    97,   100"
+      },
+      {
+        "ttft_s": 1.0826152079989697,
+        "itl_s": 0.057301666000057594,
+        "n_out": 80,
+        "usage": {
+          "prompt_tokens": 512,
+          "completion_tokens": 128,
+          "total_tokens": 640,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          }
+        },
+        "text": "7,  2180,  2182,  2185,  2192,  2208,  2305,  2308,  2310,\n         2313,  2320,  2336,  2368,  2433,  2436,  2438,  2441,  2448,  2456,  2560,  2562,  2565,  2568,  2577,  2580,\n         2592"
+      }
+    ],
+    "long": [
+      {
+        "ttft_s": 34.19811841699993,
+        "itl_s": 0.06300399999963702,
+        "n_out": 126,
+        "usage": {
+          "prompt_tokens": 16384,
+          "completion_tokens": 128,
+          "total_tokens": 16512,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          }
+        },
+        "text": "\n        int * local_n = (int *)calloc(kmap_size, sizeof(int));\n        GGML_ASSERT(local_n);\n        for (int i = 0; i < kmap_size; ++i) {\n            int8_t * pos = (int8_t *)(kmap_q2xs + i);\n            for (int j = 0; j < grid_size; ++j) {\n                int8_t * pos2 = (int8_t *)"
+      },
+      {
+        "ttft_s": 35.04832549999992,
+        "itl_s": 0.06345914599933167,
+        "n_out": 127,
+        "usage": {
+          "prompt_tokens": 16384,
+          "completion_tokens": 128,
+          "total_tokens": 16512,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          }
+        },
+        "text": "\n                    d2 = dist2[2*j];\n                    ++nhave;\n                }\n                kneighbors_q3xs[local_counter++] = dist2[2*j+1];\n                ++n;\n            }\n            *start = n;\n        }\n        free(dist2);\n    }\n    free(offsets);\n    free(n_per_i);\n}\n\nvoid iq3xs_free_impl(int grid_size) {\n    const"
+      }
+    ],
+    "midfill": [
+      {
+        "ttft_s": 1.4716538749999017,
+        "itl_s": 0.060236541001359,
+        "n_out": 126,
+        "usage": {
+          "prompt_tokens": 8704,
+          "completion_tokens": 128,
+          "total_tokens": 8832,
+          "prompt_tokens_details": {
+            "cached_tokens": 8193
+          }
+        },
+        "text": "t * grid_j = (const int8_t *)(grid + neighbours[j]);\n            printf(\"%d: \", j);\n            for (int i = 0; i < 8; ++i) printf(\"%d \", grid_j[i]);\n            printf(\"\\n\");\n        }\n        GGML_ABORT(\"fatal error\");\n    }\n    const int8_t * pg = (const int8_t *)(grid + grid_"
+      },
+      {
+        "ttft_s": 1.4501917919988045,
+        "itl_s": 0.061765687500155764,
+        "n_out": 125,
+        "usage": {
+          "prompt_tokens": 8704,
+          "completion_tokens": 128,
+          "total_tokens": 8832,
+          "prompt_tokens_details": {
+            "cached_tokens": 8193
+          }
+        },
+        "text": "const int8_t * pg = (const int8_t *)(kgrid_q2xs + y[ibl].qs[2*ib + k]);\n                for (int j = 0; j < 8; ++j) {\n                    float w = weight[8*k + j];\n                    float q = xx[(pg[j] - 1)/2];\n                    sumqx_f += w*q*xb[8*k+j];\n                    sumq2_f"
+      }
+    ],
+    "agentx": [
+      {
+        "ttft_s": 3.355109624999386,
+        "itl_s": 0.05881014549959218,
+        "n_out": 29,
+        "usage": {
+          "prompt_tokens": 1729,
+          "completion_tokens": 32,
+          "total_tokens": 1761,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          }
+        },
+        "text": "qs[byte_index] >> bit_offset) & 0x3;\n            const float dq = (q == 0) ?",
+        "ctx": 1728,
+        "out_real": 19,
+        "turn_s": 4.413692243992045
+      },
+      {
+        "ttft_s": 41.887307917000726,
+        "itl_s": 0.0641566039994359,
+        "n_out": 31,
+        "usage": {
+          "prompt_tokens": 18790,
+          "completion_tokens": 32,
+          "total_tokens": 18822,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          }
+        },
+        "text": "memory buffer\\n\", __func__);\n        return NULL;\n    }\n\n    struct ggml_object * obj = (struct",
+        "ctx": 18816,
+        "out_real": 347,
+        "turn_s": 64.08549290080555
+      },
+      {
+        "ttft_s": 42.855123167000784,
+        "itl_s": 0.06429095900057291,
+        "n_out": 32,
+        "usage": {
+          "prompt_tokens": 19174,
+          "completion_tokens": 32,
+          "total_tokens": 19206,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          }
+        },
+        "text": "       const float m = GGML_FP16_TO_FP32(x[i].dmin);\n\n        for (int",
+        "ctx": 19200,
+        "out_real": 158,
+        "turn_s": 52.94880373009073
+      },
+      {
+        "ttft_s": 44.21584212500056,
+        "itl_s": 0.06449570900076651,
+        "n_out": 32,
+        "usage": {
+          "prompt_tokens": 19686,
+          "completion_tokens": 32,
+          "total_tokens": 19718,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          }
+        },
+        "text": "TYPE_IQ1_S;    break;\n        case GGML_FTYPE_MOSTLY_IQ2_XXS:       w",
+        "ctx": 19712,
+        "out_real": 156,
+        "turn_s": 54.21267702011937
+      },
+      {
+        "ttft_s": 46.9646697499993,
+        "itl_s": 0.06541199999992386,
+        "n_out": 32,
+        "usage": {
+          "prompt_tokens": 20581,
+          "completion_tokens": 32,
+          "total_tokens": 20613,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          }
+        },
+        "text": "attn_ext(x)\",\n    \"win_attn_back(x)\",\n    \"rope_multi(x)\",",
+        "ctx": 20608,
+        "out_real": 259,
+        "turn_s": 63.84096574997966
+      },
+      {
+        "ttft_s": 48.38114816699817,
+        "itl_s": 0.06499141600033909,
+        "n_out": 31,
+        "usage": {
+          "prompt_tokens": 21155,
+          "completion_tokens": 32,
+          "total_tokens": 21187,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          }
+        },
+        "text": "ib] = scale;\n        }\n    }\n}\n\nvoid quantize_row_iq2_xxs_ref(const float *",
+        "ctx": 21184,
+        "out_real": 124,
+        "turn_s": 56.37509233503988
+      },
+      {
+        "ttft_s": 49.423292125000444,
+        "itl_s": 0.06512581249990035,
+        "n_out": 31,
+        "usage": {
+          "prompt_tokens": 21539,
+          "completion_tokens": 32,
+          "total_tokens": 21571,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          }
+        },
+        "text": "t xi1 = (uint8_t)(x1 + 0.5f);\n\n            y[i].qs[j",
+        "ctx": 21568,
+        "out_real": 97,
+        "turn_s": 55.67537012499088
+      },
+      {
+        "ttft_s": 60.1073414579987,
+        "itl_s": 0.06810908299667062,
+        "n_out": 20,
+        "usage": {
+          "prompt_tokens": 25316,
+          "completion_tokens": 32,
+          "total_tokens": 25348,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          }
+        },
+        "text": ",  1555,  1560,  1563,  1566,  1572,  1575, ",
+        "ctx": 25344,
+        "out_real": 1379,
+        "turn_s": 153.96165782741082
+      }
+    ],
+    "quality": [
+      {
+        "ttft_s": 0.25842733399986173,
+        "itl_s": 0.05681904199809651,
+        "n_out": 46,
+        "usage": {
+          "prompt_tokens": 5,
+          "completion_tokens": 48,
+          "total_tokens": 53,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          }
+        },
+        "text": "Paris.\n\nA. Noun clause\n\nB. Adjective clause\n\nC. Adverb clause\n\nD. None of these\n\nAnswer: Option A\n\nSolution (By Examveda Team)\n\nThe capital of France is Paris."
+      },
+      {
+        "ttft_s": 0.4210358329983137,
+        "itl_s": 0.05657562499982305,
+        "n_out": 44,
+        "usage": {
+          "prompt_tokens": 20,
+          "completion_tokens": 48,
+          "total_tokens": 68,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          }
+        },
+        "text": "   if n <= 1:\n        return n\n    a, b = 0, 1\n    for _ in range(2, n + 1):\n        a, b = b, a"
+      },
+      {
+        "ttft_s": 0.2945999170005962,
+        "itl_s": 0.0573965000003227,
+        "n_out": 48,
+        "usage": {
+          "prompt_tokens": 10,
+          "completion_tokens": 48,
+          "total_tokens": 58,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          }
+        },
+        "text": "(Hint: think about the wavelengths of light and how they interact with the atmosphere). (2 points).\n\nShort Answer\n\nExpert verified\nThe sky appears blue because shorter wavelengths of light, like blue, are scattered"
+      }
+    ]
+  },
+  "footprint_peak_mb": 24000.0
+}

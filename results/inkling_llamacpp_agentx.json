@@ -1,0 +1,161 @@
+{
+  "env": {
+    "hw_model": "Mac17,2",
+    "chip": "Apple M5",
+    "macos": "26.6.2",
+    "mlx": "0.32.5",
+    "device": {
+      "device_name": "Apple M5",
+      "max_recommended_working_set_size": 26800603136,
+      "memory_size": 34359738368,
+      "architecture": "applegpu_g17g",
+      "max_buffer_length": 20100448256,
+      "resource_limit": 499000
+    },
+    "power": "Now drawing from 'Battery Power'",
+    "lowpowermode": "lowpowermode         0",
+    "time": "2026-11-29T15:33:19"
+  },
+  "engine": "llamacpp_agentx",
+  "rows": {
+    "agentx": [
+      {
+        "ttft_s": 8.121099874999345,
+        "itl_s": 0.044295125000644475,
+        "n_out": 32,
+        "usage": {
+          "completion_tokens": 32,
+          "prompt_tokens": 1729,
+          "total_tokens": 1761,
+          "prompt_tokens_details": {
+            "cached_tokens": 60
+          }
+        },
+        "text": "qs[byte_index] >> bit_offset) & 0x3;\n            y[i].qs[byte_index] =",
+        "ctx": 1728,
+        "out_real": 19,
+        "turn_s": 8.918412125010946
+      },
+      {
+        "ttft_s": 134.60567437499776,
+        "itl_s": 0.05172720799964736,
+        "n_out": 32,
+        "usage": {
+          "completion_tokens": 32,
+          "prompt_tokens": 18790,
+          "total_tokens": 18822,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          }
+        },
+        "text": " memory buffer\\n\", __func__);\n        return NULL;\n    }\n\n    struct ggml_object * obj = (struct",
+        "ctx": 18816,
+        "out_real": 347,
+        "turn_s": 152.50328834287575
+      },
+      {
+        "ttft_s": 3.980005875000643,
+        "itl_s": 0.050594333002663916,
+        "n_out": 32,
+        "usage": {
+          "completion_tokens": 32,
+          "prompt_tokens": 19174,
+          "total_tokens": 19206,
+          "prompt_tokens_details": {
+            "cached_tokens": 18786
+          }
+        },
+        "text": "        const float m = GGML_FP16_TO_FP32(x[i].dmin);\n\n        for (int",
+        "ctx": 19200,
+        "out_real": 158,
+        "turn_s": 11.923316156418878
+      },
+      {
+        "ttft_s": 5.214020208000875,
+        "itl_s": 0.05501241700039827,
+        "n_out": 32,
+        "usage": {
+          "completion_tokens": 32,
+          "prompt_tokens": 19686,
+          "total_tokens": 19718,
+          "prompt_tokens_details": {
+            "cached_tokens": 19170
+          }
+        },
+        "text": "TYPE_IQ1_S;    break;\n        case GGML_FTYPE_MOSTLY_IQ2_XXS:       w",
+        "ctx": 19712,
+        "out_real": 156,
+        "turn_s": 13.740944843062607
+      },
+      {
+        "ttft_s": 9.166705834002641,
+        "itl_s": 0.05135987500034389,
+        "n_out": 32,
+        "usage": {
+          "completion_tokens": 32,
+          "prompt_tokens": 20581,
+          "total_tokens": 20613,
+          "prompt_tokens_details": {
+            "cached_tokens": 19682
+          }
+        },
+        "text": "attn_ext(x)\",\n    \"win_attn_back(x)\",\n    \"win_attn_ext_v2",
+        "ctx": 20608,
+        "out_real": 259,
+        "turn_s": 22.417553584091365
+      },
+      {
+        "ttft_s": 6.342066791999969,
+        "itl_s": 0.05211812500056112,
+        "n_out": 32,
+        "usage": {
+          "completion_tokens": 32,
+          "prompt_tokens": 21155,
+          "total_tokens": 21187,
+          "prompt_tokens_details": {
+            "cached_tokens": 20577
+          }
+        },
+        "text": "ib] = scale;\n        }\n    }\n}\n\nvoid quantize_row_iq2_xxs_ref(const float *",
+        "ctx": 21184,
+        "out_real": 124,
+        "turn_s": 12.752596167068987
+      },
+      {
+        "ttft_s": 4.198848542000633,
+        "itl_s": 0.05340674999752082,
+        "n_out": 32,
+        "usage": {
+          "completion_tokens": 32,
+          "prompt_tokens": 21539,
+          "total_tokens": 21571,
+          "prompt_tokens_details": {
+            "cached_tokens": 21151
+          }
+        },
+        "text": "t xi1 = (uint8_t)(x1 + 0.5f);\n\n            y[i].qs[j",
+        "ctx": 21568,
+        "out_real": 97,
+        "turn_s": 9.325896541762631
+      },
+      {
+        "ttft_s": 39.74961579099909,
+        "itl_s": 0.05298949999996694,
+        "n_out": 32,
+        "usage": {
+          "completion_tokens": 32,
+          "prompt_tokens": 25316,
+          "total_tokens": 25348,
+          "prompt_tokens_details": {
+            "cached_tokens": 21535
+          }
+        },
+        "text": ",  1560,  1563,  1565,  1570,  1572,  1575, ",
+        "ctx": 25344,
+        "out_real": 1379,
+        "turn_s": 112.76914679095353
+      }
+    ]
+  },
+  "footprint_peak_mb": 4799.0
+}

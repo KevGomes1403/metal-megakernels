@@ -1,0 +1,97 @@
+{
+  "env": {
+    "hw_model": "Mac17,2",
+    "chip": "Apple M5",
+    "macos": "26.6.2",
+    "mlx": "0.32.5",
+    "device": {
+      "device_name": "Apple M5",
+      "max_recommended_working_set_size": 26800603136,
+      "memory_size": 34359738368,
+      "architecture": "applegpu_g17g",
+      "max_buffer_length": 20100448256,
+      "resource_limit": 499000
+    },
+    "power": "Now drawing from 'Battery Power'",
+    "lowpowermode": "lowpowermode         0",
+    "time": "2026-11-29T15:17:42"
+  },
+  "engine": "mlx_smoke",
+  "rows": {
+    "short": [
+      {
+        "ttft_s": 1.8124293750006473,
+        "itl_s": 0.06048766700041597,
+        "n_out": 124,
+        "usage": {
+          "prompt_tokens": 512,
+          "completion_tokens": 128,
+          "total_tokens": 640,
+          "prompt_tokens_details": {
+            "cached_tokens": 63
+          }
+        },
+        "text": "_size(size_t size, size_t alignment) {\n    return (size + alignment - 1) & ~(alignment - 1);\n}\n\nstatic size_t aligned_offset(size_t offset, size_t alignment) {\n    return (offset + alignment - 1) & ~(alignment - 1);\n}\n\nstatic size_t aligned_offset_max(size_t offset, size_t alignment, size_t max_offset) {\n    size_t aligned = aligned_offset(offset, alignment);\n    return aligned >"
+      },
+      {
+        "ttft_s": 1.3939569579997624,
+        "itl_s": 0.05875947950062255,
+        "n_out": 119,
+        "usage": {
+          "prompt_tokens": 512,
+          "completion_tokens": 128,
+          "total_tokens": 640,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          }
+        },
+        "text": "(uintptr_t)addr % talloc->alignment) == 0);\n\n    ggml_backend_tensor_set(tensor, addr, 0, size);\n\n    return GGML_STATUS_SUCCESS;\n}\n\nvoid ggml_tallocr_free(struct ggml_tallocr * talloc) {\n    (void)talloc;\n}\n\n// ggml_backend_buffer_type\n\nstruct ggml_backend_buffer_type ggml_backend_buffer_type_tallocr = {\n    /*.alloc_buffer = */ ggml"
+      }
+    ],
+    "quality": [
+      {
+        "ttft_s": 0.25584004200027266,
+        "itl_s": 0.05803258299965819,
+        "n_out": 46,
+        "usage": {
+          "prompt_tokens": 5,
+          "completion_tokens": 48,
+          "total_tokens": 53,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          }
+        },
+        "text": "Paris.\n\nA. Noun clause\n\nB. Adjective clause\n\nC. Adverb clause\n\nD. None of these\n\nAnswer: Option A\n\nSolution (By Examveda Team)\n\nThe capital of France is Paris."
+      },
+      {
+        "ttft_s": 0.42343233400060853,
+        "itl_s": 0.058184834000712726,
+        "n_out": 44,
+        "usage": {
+          "prompt_tokens": 20,
+          "completion_tokens": 48,
+          "total_tokens": 68,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          }
+        },
+        "text": "   if n <= 1:\n        return n\n    a, b = 0, 1\n    for _ in range(2, n + 1):\n        a, b = b, a"
+      },
+      {
+        "ttft_s": 0.3280705830002262,
+        "itl_s": 0.05828099999962433,
+        "n_out": 48,
+        "usage": {
+          "prompt_tokens": 10,
+          "completion_tokens": 48,
+          "total_tokens": 58,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          }
+        },
+        "text": "(Hint: think about the wavelengths of light and how they interact with the atmosphere). (2 points).\n\nShort Answer\n\nExpert verified\nThe sky appears blue because shorter wavelengths of light, like blue, are scattered"
+      }
+    ]
+  },
+  "footprint_peak_mb": 21000.0
+}
