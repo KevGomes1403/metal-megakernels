@@ -183,8 +183,9 @@ class DSparkDrafter:
         self.f_rnn = self._mix(F[-1:], self.n_layers, self.ctx_norm)[0]     # [D] f32
         self.n_ctx += L
 
-    def draft(self, anchor, n):
-        """anchor: [1] int at position n (= n_ctx). Returns the 7 greedy draft tokens [7] (lazy)."""
+    def draft(self, anchor, n, nd=None):
+        """anchor: [1] int at position n (= n_ctx). Returns the first nd (default 7) greedy draft
+        tokens (lazy). The Markov chain is sequential, so it stops after nd steps."""
         assert n == self.n_ctx
         B = self.block
         lm = self.model.model.language_model
@@ -208,13 +209,14 @@ class DSparkDrafter:
             u = h @ lw["mlp.up_proj.weight"].T
             x = x + (g * mx.sigmoid(g) * u) @ lw["mlp.down_proj.weight"].T
         hid = mx.fast.rms_norm(x, self.norm, EPS)[0]                       # [B, D]
-        base = self.model.lm_head(hid[1:]).astype(mx.float32)[:, : self.w2.shape[0]]
+        nd = B - 1 if nd is None else nd
+        base = self.model.lm_head(hid[1:nd + 1]).astype(mx.float32)[:, : self.w2.shape[0]]
         cap = self.model.args.text.final_logit_softcapping
         R = self.R
         state = mx.zeros((R,), mx.float32)
         prev = anchor
         out = []
-        for j in range(B - 1):
+        for j in range(nd):
             joint = mx.concatenate([state, self.w1[prev[0]].astype(mx.float32),
                                     hid[j + 1].astype(mx.float32), self.f_rnn])
             jo = self.rnn_w @ joint + self.rnn_b
@@ -256,7 +258,7 @@ def generate_dspark(model, drafter, prompt, max_tokens, eos=(), K=7):
     n = len(prompt)
     out, rounds = [anchor.item()], []
     while len(out) < max_tokens and out[-1] not in eos:
-        drafts = drafter.draft(anchor, n)[:K]
+        drafts = drafter.draft(anchor, n, K)
         block = mx.concatenate([anchor, drafts])[None]
         with ConvRecorder() as rec:
             logits, F = target_forward(model, block, cache)
