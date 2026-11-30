@@ -1,0 +1,24 @@
+{
+ "ctx": 129024,
+ "bf16": {
+  "prefill_s": 276.4064639999997,
+  "cache_GB": 4.396941312,
+  "peak_GB": 26.352187544,
+  "decode_ms": 87.08403493543418,
+  "answer": "58217.\nname                = \"iq2_xxs\",\n        .blck_size  ",
+  "passkey_recalled": true
+ },
+ "int8": {
+  "prefill_s": 233.46004979200006,
+  "cache_GB": 2.35208704,
+  "peak_GB": 24.02701892,
+  "decode_ms": 70.97265187093721,
+  "answer": "58217.\nname                = \"iq2_xxs\",\n        .blck_size  ",
+  "passkey_recalled": true
+ },
+ "int8_vs_bf16_last8K": {
+  "dNLL": -0.0002342704276493684,
+  "KL": 0.0013617195458242475,
+  "top1": 0.9946282505188622
+ }
+}
