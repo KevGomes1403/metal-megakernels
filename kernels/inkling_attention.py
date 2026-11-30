@@ -48,21 +48,36 @@ _SOURCE = """
     constexpr float LOG2E = 1.44269504089f;
     constexpr float neg_inf = Limits<float>::finite_min;
 
-    const uint3 tid = threadgroup_position_in_grid;
+    const uint3 tid3 = threadgroup_position_in_grid;
+    const uint tid = thread_position_in_threadgroup.x;
+    constexpr int TGT = 128;
+#if Q8
+    using KT = int8_t;
+#else
+    using KT = T;
+#endif
     const short sgid = simdgroup_index_in_threadgroup;
     const int L = sizes[0];
     const int S = sizes[1];
-    const int head = tid.y;
-    const int b = tid.z;
+    const int head = tid3.y;
+    const int b = tid3.z;
     const int kvh = head / (HQ / HKV);
-    const int q0 = int(tid.x) * BQ;
+    const int q0 = int(tid3.x) * BQ;
     const float qscale = scale * LOG2E;
     const int start = max(key_start[b], 0);
 
     const short tm = kU * sgid;
     const device T* Q = q + b * q_strides[0] + head * q_strides[1] + (q0 + tm) * q_strides[2];
+#if Q8
+    const device int8_t* K = k + b * k_strides[0] + kvh * k_strides[1];
+    const device int8_t* V = v + b * v_strides[0] + kvh * v_strides[1];
+    const int lks = int(ks_strides[2]), lvs = int(vs_strides[2]);
+    const device float* KS = ks + b * ks_strides[0] + kvh * ks_strides[1];
+    const device float* VS = vs + b * vs_strides[0] + kvh * vs_strides[1];
+#else
     const device T* K = k + b * k_strides[0] + kvh * k_strides[1];
     const device T* V = v + b * v_strides[0] + kvh * v_strides[1];
+#endif
     const int ldq = int(q_strides[2]), ldk = int(k_strides[2]), ldv = int(v_strides[2]);
 
     using otile_t = NAXTile<float, 1, TV>;
@@ -114,10 +129,10 @@ _SOURCE = """
 #pragma clang loop unroll_count(4)
             for (short id = 0; id < TD; id++) {
                 NAXTile<T, 1, 1> Qtile;
-                NAXTile<T, 2, 1> Ktile;
+                NAXTile<KT, 2, 1> Ktile;                 // Q8: int8 K straight into the MMA (exact)
                 if (!ALIGN_Q && lim_rows_q < kU) Qtile.load_rows(Q + id * kU, ldq, lim_rows_q);
                 else Qtile.load(Q + id * kU, ldq);
-                const device T* Kp = K + (k0 + ik * kU) * ldk + id * kU;
+                const device KT* Kp = K + (k0 + ik * kU) * ldk + id * kU;
                 if (last_k) Ktile.load_rows(Kp, ldk, lim_rows_k - ik * kU);
                 else Ktile.load(Kp, ldk);
                 stile_t::NAXFrag_t::mma(Stile.frag_at(0, ik), Stile.frag_at(0, ik + 1), Qtile.frag_at(0, 0),
@@ -126,6 +141,19 @@ _SOURCE = """
             }
         }
 
+#if Q8
+        float ksc[TK][4];                     // K scale of this lane's key columns
+        STEEL_PRAGMA_UNROLL
+        for (short ik = 0; ik < TK; ik++)
+            STEEL_PRAGMA_UNROLL
+            for (short jj = 0; jj < 4; jj++) {
+                const int c = k0 + ik * kU + sn + jj;
+                ksc[ik][jj] = c < S ? KS[c * lks] : 0.0f;
+            }
+#define KSC(ik, jj) ksc[ik][jj]
+#else
+#define KSC(ik, jj) 1.0f
+#endif
         // block needs per-element work if it touches the diagonal, the lower key edge,
         // or holds keys closer than R to some query (bias)
         const bool edge = (k0 + BK - 1 > qpos_min) || (k0 < k_lo) || last_k;
@@ -168,7 +196,7 @@ _SOURCE = """
                         const int d = qpos - c;
                         const bool vis = (ALIGN_Q || r < L) && d >= 0 && c >= start && (WINDOW == 0 || d < WINDOW);
                         const short loc = ii * stile_t::kFragThrCols + jj;
-                        float s = fg[loc] * qscale;
+                        float s = fg[loc] * (qscale * KSC(ik, jj));
                         if (biased) s += LOG2E * G[ri * 64 + ri - (ik * kU + jj + sn) + BK - 1];
                         fg[loc] = vis ? s : neg_inf;
                     }
@@ -176,7 +204,9 @@ _SOURCE = """
             }
         } else {
             STEEL_PRAGMA_UNROLL
-            for (short ii = 0; ii < stile_t::kElemsPerTile; ii++) Stile.elems()[ii] *= qscale;
+            for (short ik = 0; ik < TK; ik++)
+                STEEL_PRAGMA_UNROLL
+                for (short i = 0; i < 8; i++) Stile.frag_at(0, ik)[i] *= qscale * KSC(ik, i & 3);
         }
 
         metal::vec<float, kRowsPT> new_max;
@@ -197,25 +227,60 @@ _SOURCE = """
 
         // P in fp16 for P @ V (fp16 P x bf16 V): an fp32 P operand is rounded below fp16 on NAX;
         // fp16 P matches the stock kernel's precision at full speed (fp16 V would cost ~35%)
+#if Q8
+        // int8 V straight into the MMA: P' = P * vs[key] / vmax stays <= P (no fp16 underflow
+        // beyond P's own); each output frag pair accumulates P' @ Vq then adds vmax * that
+        float vsc[TK][4], vmax = 0.0f;
+        STEEL_PRAGMA_UNROLL
+        for (short ik = 0; ik < TK; ik++)
+            STEEL_PRAGMA_UNROLL
+            for (short jj = 0; jj < 4; jj++) {
+                const int c = k0 + ik * kU + sn + jj;
+                vsc[ik][jj] = c < S ? VS[c * lvs] : 0.0f;
+                vmax = max(vmax, vsc[ik][jj]);
+            }
+        vmax = simd_max(vmax);
+        const float vinv = vmax > 0.0f ? 1.0f / vmax : 0.0f;
+#define PSC(ik, i) (vsc[ik][(i) & 3] * vinv)
+#else
+#define PSC(ik, i) 1.0f
+#endif
         metal::vec<half, 8> Ph[TK];
         STEEL_PRAGMA_UNROLL
         for (short ik = 0; ik < TK; ik++) {
             STEEL_PRAGMA_UNROLL
-            for (short i = 0; i < 8; i++) Ph[ik][i] = half(Stile.frag_at(0, ik)[i]);
+            for (short i = 0; i < 8; i++) Ph[ik][i] = half(Stile.frag_at(0, ik)[i] * PSC(ik, i));
         }
         STEEL_PRAGMA_UNROLL
         for (short id = 0; id < TV; id += 2) {
             if (id == 4) threadgroup_barrier(mem_flags::mem_none);
+#if Q8
+            NAXTile<float, 1, 2> Tmp;
+            Tmp.clear();
+#endif
             STEEL_PRAGMA_UNROLL
             for (short ik = 0; ik < TK; ik++) {
-                NAXTile<T, 1, 2> Vtile;
-                const device T* Vp = V + (k0 + ik * kU) * ldv + id * kU;
+                NAXTile<KT, 1, 2> Vtile;
+                const device KT* Vp = V + (k0 + ik * kU) * ldv + id * kU;
                 if (last_k) Vtile.load_rows(Vp, ldv, lim_rows_k - ik * kU);
                 else Vtile.load(Vp, ldv);
+#if Q8
+                otile_t::NAXFrag_t::mma(Tmp.frag_at(0, 0), Tmp.frag_at(0, 1), Ph[ik],
+                                        metal::false_type{}, Vtile.frag_at(0, 0), Vtile.frag_at(0, 1),
+                                        metal::false_type{});
+#else
                 otile_t::NAXFrag_t::mma(Otile.frag_at(0, id), Otile.frag_at(0, id + 1), Ph[ik],
                                         metal::false_type{}, Vtile.frag_at(0, 0), Vtile.frag_at(0, 1),
                                         metal::false_type{});
+#endif
             }
+#if Q8
+            STEEL_PRAGMA_UNROLL
+            for (short i = 0; i < 8; i++) {
+                Otile.frag_at(0, id)[i] += vmax * Tmp.frag_at(0, 0)[i];
+                Otile.frag_at(0, id + 1)[i] += vmax * Tmp.frag_at(0, 1)[i];
+            }
+#endif
         }
     }
 
@@ -232,6 +297,26 @@ _SOURCE = """
     else Otile.store(O, HQ * BD);
 """
 
+_Q8_LOAD = """
+// one 16x16 NAX fragment of int8 rows (row r = key, scale per key), dequantized to bf16
+// as the cache's quality study did; rows >= n are zero
+template <typename U, typename F>
+METAL_FUNC void load_q8(thread F& fr, const device char* p, const device float* sc, int ld, int lds,
+                        int r0, int c0, int n, short sm, short sn) {
+    for (short h = 0; h < 2; h++) {
+        const int r = r0 + sm + 8 * h;
+        if (r < n) {
+            const char4 c = *(const device char4*)(p + r * ld + c0 + sn);
+            const float s = sc[r * lds];
+            fr[4 * h + 0] = U(float(c.x) * s); fr[4 * h + 1] = U(float(c.y) * s);
+            fr[4 * h + 2] = U(float(c.z) * s); fr[4 * h + 3] = U(float(c.w) * s);
+        } else {
+            for (short e = 0; e < 4; e++) fr[4 * h + e] = U(0);
+        }
+    }
+}
+"""
+
 _OPS = """
 struct MaxOp { template <typename U> METAL_FUNC static constexpr U apply(U x, U y) { return metal::max(x, y); } };
 struct SumOp { template <typename U> METAL_FUNC static constexpr U apply(U x, U y) { return x + y; } };
@@ -239,21 +324,21 @@ struct MulOp { template <typename U> METAL_FUNC static constexpr U apply(U x, U 
 struct ExpSubOp { template <typename U> METAL_FUNC static constexpr U apply(U x, U y) { return fast::exp2(x - y); } };
 """
 
-_kernel = None
+_kernel = {}
 
 
-def _get():
-    global _kernel
-    if _kernel is None:
-        _kernel = mx.fast.metal_kernel(
-            name="ink_relative_attention_nax",
-            input_names=["q", "k", "v", "rr", "pp", "sinks", "key_start", "sizes", "scale"],
+def _get(q8=False):
+    if q8 not in _kernel:
+        names = ["q", "k", "v", "ks", "vs"] if q8 else ["q", "k", "v"]
+        _kernel[q8] = mx.fast.metal_kernel(
+            name=f"ink_relative_attention_nax_{int(q8)}",
+            input_names=names + ["rr", "pp", "sinks", "key_start", "sizes", "scale"],
             output_names=["out"],
             source=_SOURCE.replace("__BQ__", str(BQ)).replace("__BK__", str(BK)),
-            header=_header() + _OPS,
+            header=f"#define Q8 {int(q8)}\n" + _header() + _OPS + _Q8_LOAD,
             ensure_row_contiguous=False,
         )
-    return _kernel
+    return _kernel[q8]
 
 
 PADL = 64
@@ -271,10 +356,12 @@ def relative_attention_nax(q, k, v, r, pp, sinks, *, scale, window, key_start):
     pp = pad_rel_proj(proj): the bias at distance d < R is r . proj[:, d], computed here.
     sinks (B, L, Hq). Returns (B, L, Hq, D)."""
     B, Hq, L, D = q.shape
-    Hkv, S = k.shape[1], k.shape[2]
+    q8 = isinstance(k, tuple)     # Q8KVCache: ((kq, ks), (vq, vs))
+    kv = [k[0], v[0], k[1], v[1]] if q8 else [k, v]
+    Hkv, S = kv[0].shape[1], kv[0].shape[2]
     assert D == 128 and q.dtype == mx.bfloat16
-    return _get()(
-        inputs=[q, k, v, mx.contiguous(r), pp, mx.contiguous(sinks.astype(mx.float32)),
+    return _get(q8)(
+        inputs=[q, *kv, mx.contiguous(r), pp, mx.contiguous(sinks.astype(mx.float32)),
                 mx.contiguous(key_start.astype(mx.int32)), mx.array([L, S], dtype=mx.int32),
                 mx.array(scale, dtype=mx.float32)],
         template=[("T", q.dtype), ("HQ", Hq), ("HKV", Hkv), ("R", pp.shape[-1] - 3 * PADL), ("PADL", PADL),

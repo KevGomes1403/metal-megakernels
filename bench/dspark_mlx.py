@@ -246,10 +246,21 @@ def prefill(model, drafter, prompt, cache, chunk=2048):
     return mx.argmax(logits[-1:], axis=-1).astype(mx.int32)
 
 
+KV8 = False   # int8 global-layer KV cache (kernels/inkling_kvq.py; needs the fused path)
+
+
+def _new_cache(model):
+    cache = model.make_cache()
+    if KV8:
+        from kernels.inkling_kvq import quantize_global_caches
+        quantize_global_caches(cache)
+    return cache
+
+
 def generate_dspark(model, drafter, prompt, max_tokens, eos=(), K=7):
     """Greedy DSpark. Returns (tokens, per-round accepted counts, prefill s, decode s)."""
     import time
-    cache = model.make_cache()
+    cache = _new_cache(model)
     drafter.reset()
     t0 = time.perf_counter()
     anchor = prefill(model, drafter, prompt, cache)
@@ -285,7 +296,7 @@ def generate_dspark(model, drafter, prompt, max_tokens, eos=(), K=7):
 
 def generate_plain(model, prompt, max_tokens, eos=()):
     import time
-    cache = model.make_cache()
+    cache = _new_cache(model)
     t0 = time.perf_counter()
     tok = prefill(model, None, prompt, cache)
     mx.eval(tok)

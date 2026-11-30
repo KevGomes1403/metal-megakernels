@@ -31,6 +31,7 @@ from mlx_lm.models.inkling2 import layers as Lm
 from .inkling_attention import pad_rel_proj, relative_attention_nax
 from .inkling_decode_attn import MAXS as DEC_1P_MAXS, decode_attention, decode_attention_1p
 from .inkling_decode_moe import moe_decode, moe_small
+from .inkling_kvq import Q8KVCache
 from .inkling_moe_prefill import gate_up_swiglu
 
 TG = 256
@@ -41,6 +42,8 @@ def _tg(L):
     serial work and reductions are short; long chunks use 256 for occupancy."""
     return 1024 if L <= 8 else TG
 MIN_L = 1
+KV_FAKEQ = None        # quality study only: callable applied to K and V before the cache
+KV_FAKEQ_SWA = False   # also for sliding-window layers (else global layers only)
 ABLATE = set()   # profiling only: parts of fast_layer to skip (see bench)
 NAX_MIN_L = 256
 DECODE_MOE_MAX_L = 16
@@ -744,6 +747,8 @@ def fast_layer(self, hidden_states, block_states, cache, messages):
     off = mx.array([kv_cache.offset], mx.int32)
     q, k, v, r, nsk, nsv = qkv_post(pq, oq, orr, pk, ok, odk, pv, ov, odv, st[0], st[1], p.wk, p.wv,
                                     p.qs, p.rs, off, swa)
+    if KV_FAKEQ is not None and (not swa or KV_FAKEQ_SWA):   # quality study: quantize-dequantize K/V
+        k, v = KV_FAKEQ(k), KV_FAKEQ(v)
     hooked = Lm._conv_state is not _ORIG_CONV_STATE
     conv[0] = _conv_tail(pk[:, ok:ok + 1024], st[0][None]) if hooked else nsk[None]
     conv[1] = _conv_tail(pv[:, ov:ov + 1024], st[1][None]) if hooked else nsv[None]
@@ -752,10 +757,12 @@ def fast_layer(self, hidden_states, block_states, cache, messages):
     keys, values = kv_cache.update_and_fetch(k[None].transpose(0, 2, 1, 3), v[None].transpose(0, 2, 1, 3))
     sinks = pq[None, :, osk:osk + 24]
     qt = q[None].transpose(0, 2, 1, 3)
+    q8 = isinstance(keys, tuple)          # Q8KVCache (kernels/inkling_kvq.py): ((kq, ks), (vq, vs))
+    S_kv = (keys[0] if q8 else keys).shape[2]
     if L == 1 and "attn" not in ABLATE and "dec_attn" not in ABLATE:
         rot = kv_cache._idx if isinstance(kv_cache, RotatingKVCache) else 0
         sinks1 = pq[:, osk:osk + 24].reshape(24)
-        if keys.shape[2] <= DEC_1P_MAXS:
+        if S_kv <= DEC_1P_MAXS:
             y = decode_attention_1p(_row(q), keys, values, _row(r), a.rel_logits_proj.proj, sinks1, pq, og,
                                     scale=a.scaling, window=a.sliding_window, end=kv_cache.offset, rot=rot)
         else:
@@ -764,10 +771,9 @@ def fast_layer(self, hidden_states, block_states, cache, messages):
                                  window=a.sliding_window, end=kv_cache.offset, rot=rot)
     elif "attn" in ABLATE:
         attn = mx.zeros((1, L, 24, 128), mx.bfloat16)
-    elif L >= NAX_MIN_L:
-        S = keys.shape[2]
+    elif L >= NAX_MIN_L or q8:
         attn = relative_attention_nax(qt, keys, values, r[None], p.pp, sinks, scale=a.scaling,
-                                      window=a.sliding_window, key_start=mx.array([S - kv_cache.offset]))
+                                      window=a.sliding_window, key_start=mx.array([S_kv - kv_cache.offset]))
     else:
         attn = a._attention(qt, keys, values, a.rel_logits_proj(r[None]), sinks, kv_cache)
     if L > 1 or "attn" in ABLATE or "dec_attn" in ABLATE:
@@ -847,7 +853,7 @@ def _call(self, hidden_states, block_states, *, cache=None, conv_mask=None, mess
     ok = (getattr(self, "_ink", None) is not None and B == 1 and L >= MIN_L and cache is not None
           and conv_mask is None and (block_states is None) == (self.attention_input is None)
           and self.mlp.sharding_group is None and cache[1].lengths is None
-          and type(cache[0]) in (KVCache, RotatingKVCache))
+          and type(cache[0]) in (KVCache, RotatingKVCache, Q8KVCache))
     if not ok:
         return _orig_call(self, hidden_states, block_states, cache=cache, conv_mask=conv_mask, messages=messages)
     return fast_layer(self, hidden_states, block_states, cache, messages)

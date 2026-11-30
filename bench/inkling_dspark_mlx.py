@@ -43,11 +43,16 @@ def main():
     ap.add_argument("--tag", default="k7")
     ap.add_argument("--K", type=int, default=7, help="drafts per round")
     ap.add_argument("--fused", action="store_true", help="kernels/inkling_prefill.py fused layers")
+    ap.add_argument("--kv8", action="store_true", help="int8 global-layer KV cache (with --fused)")
     a = ap.parse_args()
     model, tok = load(str(HF))
     if a.fused:
         from kernels.inkling_prefill import patch
         patch(model)
+    if a.kv8:
+        import bench.dspark_mlx as D
+        assert a.fused
+        D.KV8 = True
     cfg = json.loads((HF / "config.json").read_text())["mtp_config"]
     drafter = DSparkDrafter(HF / "mtp.safetensors", model, cfg)
     eos = set(tok.eos_token_ids)
