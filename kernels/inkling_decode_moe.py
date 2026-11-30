@@ -239,7 +239,7 @@ _GUP = """
     }
 """
 
-GNSG, GRPS, GY, CB = 4, 2, 8, 4
+GNSG, GRPS, GY, CB = 2, 4, 32, 4   # swept on real L=8 routing
 _kg = {}
 
 
@@ -264,58 +264,100 @@ def moe_up_grouped(h2, idx, gate_up, gate_cap, up_cap):
                      output_shapes=[(M, N1 // 2)], output_dtypes=[mx.bfloat16])[0]
 
 
-# ---- down + combine split by token (L > 1) -----------------------------------------------
-# The per-token _DOWN loops over all L*8 slots in each of only N/8 threadgroups, which is
-# latency-bound at L = 8. Here a threadgroup takes one token (grid x, dispatched fastest, so
-# tokens sharing an expert read its rows together) and a row block: 8 GEMV dots + combine.
-# The caller applies the post-MLP conv over the tokens (layer_out).
-_DOWN_TOK = """
+# ---- expert-grouped down (L > 1) + combine/conv/residual per channel ----------------------
+_GDOWN = """
     constexpr int VPT = 16, STEP = 32 * VPT;
-    const uint t = threadgroup_position_in_grid.x;
     const uint sg = simdgroup_index_in_threadgroup, lane = thread_index_in_simdgroup;
-    const int row0 = (threadgroup_position_in_grid.y * NSG + sg) * RPS;
-    float mo[RPS];
-    for (int r = 0; r < RPS; r++) mo[r] = 0.0f;
-    for (int k = 0; k < 8; k++) {
-        const uint e = idx[t * 8 + k];
+    const int row0 = (threadgroup_position_in_grid.x * NSG + sg) * RPS;
+    const int nr = runs[0];
+    for (int ru = threadgroup_position_in_grid.y; ru < nr; ru += GY) {
+        const uint e = runs[1 + 3 * ru];
+        const int p0 = runs[2 + 3 * ru], p1 = runs[3 + 3 * ru];
         const device uint8_t* W = (const device uint8_t*)w + (size_t(e) * N + row0) * (K / 2);
         const device uint8_t* Sc = sc + (size_t(e) * N + row0) * (K / 16);
-        const device bfloat16_t* a = act + size_t(t * 8 + k) * K;
-        float acc[RPS];
-        for (int r = 0; r < RPS; r++) acc[r] = 0.0f;
-        for (int k0 = 0; k0 < K; k0 += STEP) {
-            const int kk = k0 + lane * VPT;
-            if (kk < K) {
-                float xv[VPT];
-                for (int i = 0; i < VPT; i++) xv[i] = float(a[kk + i]);
+        const float inv = gs[e] / 2688.0f;
+        for (int c0 = p0; c0 < p1; c0 += CB) {
+            const int nc = min(p1 - c0, CB);
+            float acc[RPS][CB];
+            for (int r = 0; r < RPS; r++) for (int c = 0; c < CB; c++) acc[r][c] = 0.0f;
+            for (int k0 = 0; k0 < K; k0 += STEP) {
+                const int kk = k0 + lane * VPT;
+                if (kk >= K) continue;
+                float wv[RPS][VPT], sv[RPS];
                 for (int r = 0; r < RPS; r++) {
                     const uint2 q = *(const device uint2*)(W + r * (K / 2) + kk / 2);
-                    acc[r] += e4m3(Sc[r * (K / 16) + kk / 16]) * dot16(q, xv);
+                    sv[r] = e4m3(Sc[r * (K / 16) + kk / 16]);
+                    for (int i = 0; i < 8; i++) { wv[r][i] = FP4[(q.x >> (4 * i)) & 15]; wv[r][8 + i] = FP4[(q.y >> (4 * i)) & 15]; }
+                }
+                for (int c = 0; c < nc; c++) {
+                    const device bfloat16_t* ar = act + size_t(order[c0 + c]) * K + kk;
+                    const vec<bfloat16_t, 8> xa = *(const device vec<bfloat16_t, 8>*)ar;
+                    const vec<bfloat16_t, 8> xb = *(const device vec<bfloat16_t, 8>*)(ar + 8);
+                    for (int r = 0; r < RPS; r++) {
+                        float a = 0.0f;
+                        for (int i = 0; i < 8; i++) a += float(xa[i]) * wv[r][i];
+                        for (int i = 0; i < 8; i++) a += float(xb[i]) * wv[r][8 + i];
+                        acc[r][c] += sv[r] * a;
+                    }
                 }
             }
+            for (int c = 0; c < nc; c++)
+                for (int r = 0; r < RPS; r++) {
+                    const float y = simd_sum(acc[r][c]);
+                    if (lane == 0) ys[size_t(order[c0 + c]) * N + row0 + r] = bfloat16_t(y * inv);
+                }
         }
-        const float inv = gs[e] / 2688.0f, wk = wts[t * 8 + k];
-        for (int r = 0; r < RPS; r++) mo[r] += float(bfloat16_t(simd_sum(acc[r]) * inv)) * wk;
     }
-    if (lane == 0)
-        for (int r = 0; r < RPS; r++) mo_out[size_t(t) * N + row0 + r] = bfloat16_t(mo[r]);
 """
 
-_kt = {}
+# per channel: mo_t = bf16(sum_k w * ys[t*8+k]); post-MLP conv over t; residual; next state
+_COUT = """
+    const uint ch = thread_position_in_grid.x;
+    if (ch >= N) return;
+    float h0 = float(st[ch]), h1 = float(st[N + ch]), h2 = float(st[2 * N + ch]);
+    for (int t = 0; t < LT; t++) {
+        float acc = 0.0f;
+        for (int k = 0; k < 8; k++) acc += float(ys[size_t(t * 8 + k) * N + ch]) * wts[t * 8 + k];
+        const float m = float(bfloat16_t(acc));
+        float cv = h0 * float(wc[ch * 4]);
+        cv += h1 * float(wc[ch * 4 + 1]);
+        cv += h2 * float(wc[ch * 4 + 2]);
+        cv += m * float(wc[ch * 4 + 3]);
+        const float hs = float(bfloat16_t((float(bfloat16_t(cv)) + m) / 2.23606797749979f));
+        out[size_t(t) * N + ch] = bfloat16_t(res[size_t(t) * N + ch] + hs);
+        mo[size_t(t) * N + ch] = bfloat16_t(m);
+        h0 = h1; h1 = h2; h2 = m;
+    }
+    ns[ch] = bfloat16_t(h0); ns[N + ch] = bfloat16_t(h1); ns[2 * N + ch] = bfloat16_t(h2);
+"""
 
 
-def moe_small_mo(h2, idx, wts, experts, gate_cap, up_cap):
-    """For 1 < L <= 16: the combined MoE output mo (L, D) bf16 (before the post-MLP conv)."""
-    if "down" not in _kt:
-        _kt["down"] = mx.fast.metal_kernel(name="ink_moe_down_tok",
-                                           input_names=["act", "idx", "wts", "w", "sc", "gs"],
-                                           output_names=["mo_out"], source=_DOWN_TOK, header=HEADER)
+def moe_small(h2, idx, wts, experts, res, st, wc, gate_cap, up_cap):
+    """1 < L <= 16, expert-grouped gate_up and down; returns (layer out, next conv state, MoE out)."""
+    if "gdown" not in _kg:
+        moe_up_grouped(h2[:1], idx[:1], experts.gate_up_proj, gate_cap, up_cap)   # builds runs/up kernels
+        _kg["gdown"] = mx.fast.metal_kernel(name="ink_moe_gdown", input_names=["act", "order", "runs", "w", "sc", "gs"],
+                                            output_names=["ys"], source=_GDOWN, header=HEADER)
+        _kg["cout"] = mx.fast.metal_kernel(name="ink_moe_cout", input_names=["ys", "wts", "res", "st", "wc"],
+                                           output_names=["out", "ns", "mo"], source=_COUT)
     gu, dn = experts.gate_up_proj, experts.down_proj
     L = h2.shape[0]
-    idx = idx.astype(mx.uint32)
-    act = moe_up_grouped(h2, idx, gu, gate_cap, up_cap)
+    flat = idx.flatten().astype(mx.uint32)
+    M = flat.size
+    order = mx.argsort(flat).astype(mx.uint32)
+    runs = _kg["runs"](inputs=[flat, order], template=[("M", M)], grid=(32, 1, 1), threadgroup=(32, 1, 1),
+                       output_shapes=[(3 * M + 2,)], output_dtypes=[mx.int32])[0]
+    N1, K1 = gu.weight.shape[1], gu.weight.shape[2] * 8
     N2, K2 = dn.weight.shape[1], dn.weight.shape[2] * 8
-    return _kt["down"](inputs=[act, idx, wts, dn.weight, dn.scales, dn.global_scale],
-                       template=[("K", K2), ("N", N2), ("NSG", NSG), ("RPS", RPS)],
-                       grid=(L * NSG * 32, N2 // (NSG * RPS), 1), threadgroup=(NSG * 32, 1, 1),
-                       output_shapes=[(L, N2)], output_dtypes=[mx.bfloat16])[0]
+    tm = [("NSG", GNSG), ("RPS", GRPS), ("GY", GY), ("CB", CB)]
+    act = _kg["up"](inputs=[h2, order, runs, gu.weight, gu.scales, gu.global_scale],
+                    template=[("K", K1), ("N", N1)] + tm,
+                    grid=(N1 // (GNSG * GRPS) * GNSG * 32, GY, 1), threadgroup=(GNSG * 32, 1, 1),
+                    output_shapes=[(M, N1 // 2)], output_dtypes=[mx.bfloat16])[0]
+    ys = _kg["gdown"](inputs=[act, order, runs, dn.weight, dn.scales, dn.global_scale],
+                      template=[("K", K2), ("N", N2)] + tm,
+                      grid=(N2 // (GNSG * GRPS) * GNSG * 32, GY, 1), threadgroup=(GNSG * 32, 1, 1),
+                      output_shapes=[(M, N2)], output_dtypes=[mx.bfloat16])[0]
+    return _kg["cout"](inputs=[ys, wts, res, st, wc], template=[("N", N2), ("LT", L)],
+                       grid=(N2, 1, 1), threadgroup=(256, 1, 1),
+                       output_shapes=[(L, N2), (3, N2), (L, N2)], output_dtypes=[mx.bfloat16] * 3)

@@ -30,7 +30,7 @@ from mlx_lm.models.inkling2 import layers as Lm
 
 from .inkling_attention import pad_rel_proj, relative_attention_nax
 from .inkling_decode_attn import MAXS as DEC_1P_MAXS, decode_attention, decode_attention_1p
-from .inkling_decode_moe import moe_decode, moe_small_mo
+from .inkling_decode_moe import moe_decode, moe_small
 from .inkling_moe_prefill import gate_up_swiglu
 
 TG = 256
@@ -806,9 +806,9 @@ def fast_layer(self, hidden_states, block_states, cache, messages):
                                       ex.act_fn.gate_softcap, ex.act_fn.up_softcap)
             conv[3] = _conv_tail(mo, st[3][None]) if hooked else nsm[None]
         else:
-            mo = moe_small_mo(h2, idx, wts.astype(mx.float32), ex, ex.act_fn.gate_softcap, ex.act_fn.up_softcap)
-            out = layer_out(mo, st[3], p.wpm, res)
-            conv[3] = _conv_tail(mo, st[3][None])
+            out, nsm, mo = moe_small(h2, idx, wts.astype(mx.float32), ex, res, st[3], p.wpm,
+                                     ex.act_fn.gate_softcap, ex.act_fn.up_softcap)
+            conv[3] = _conv_tail(mo, st[3][None]) if hooked else nsm[None]
         conv.advance(L)
         return out[None], block_states
     fused_gu = False

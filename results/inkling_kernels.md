@@ -29,22 +29,23 @@ How the floors are built:
 | L (tokens verified) | 1 | 2 | 4 | 8 | 16 |
 |---|---|---|---|---|---|
 | Stock (ms) | 55.7 | 73.8 | 102.6 | 147.5 | 246.6 |
-| Fused (ms) | 49.7 | 64.2 | 82.9 | **120.1** | 197.1 |
+| Fused (ms) | 50.1 | 64.5 | 81.1 | **113.1** | 180.6 |
 
-- That is 10.1 ms per extra token at L=8, against 13.2 for stock.
+- That is 9.0 ms per extra token at L=8, against 13.2 for stock.
 - On real text, the 64 (token, slot) pairs of an L=8 verify route to about 24 experts per layer. The floor for those experts is about 37 ms.
 - **MoE for L > 1:**
-  - gate_up is expert-grouped: a threadgroup per expert run dequantizes once for all its slots.
-  - down + combine is split by token, with the token on the fastest grid axis.
-  - On captured real routing this runs at about 1.75× the expert floor, against 2.25× for stock.
+  - gate_up and down are both expert-grouped: compacted expert runs, and each weight chunk is dequantized once and applied to the run's slots.
+  - A per-channel kernel then does the weighted combine, the post-MLP conv over the tokens, the residual and the next conv state.
+  - Tuned on captured real routing (32 run lanes, 2 simdgroups × 4 rows, 4 slots per chunk).
+  - At L=8 this runs at about 1.44× the expert floor (53 ms against 37 ms), against 2.25× for stock.
 
 **End to end** (`bench/inkling_dspark_mlx.py --fused`, 12 prompts: GSM8K + HumanEval, greedy, 384 tokens):
 
 | | tok/s | Accepted per round | ms/round |
 |---|---|---|---|
-| Plain greedy, fused | 19.6 | | |
-| **DSpark K=3, fused** | **26.6** (1.36× plain) | 2.89 | 105 |
-| DSpark K=7, fused | 24.6 | 3.53 | 143 |
+| Plain greedy, fused | 20.0 | | |
+| **DSpark K=3, fused** | **27.7** (1.39× plain) | 2.89 | 101 |
+| DSpark K=7, fused (before grouped down) | 24.6 | 3.53 | 143 |
 
 - Stock MLX earlier, on 34 prompts:
 
