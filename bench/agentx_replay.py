@@ -144,7 +144,12 @@ def main():
     corpus = corpus_tokens(tok, 200_000)
     sessions = pick_sessions(a.sessions, a.turns)
     res = {"before": [], "after": []}
-    # warm up both paths
+    # warm up both paths, and compile every tuned kernel variant before anything is timed
+    sw = model.model.layers[0].mlp.switch_mlp
+    for S in sorted({8, 16, 24, 32, 48, 64, 96, 128, 192, 256, 512, 1024, 2048}):
+        x = mx.zeros((S, 2048), dtype=mx.bfloat16)
+        inds = (mx.arange(S * 8) % 128).reshape(S, 8).astype(mx.uint32)
+        mx.eval(K.moe(sw, x, inds, mx.full((S, 8), 0.125, dtype=mx.bfloat16)))
     replay(model, corpus, sessions[0], 2, False)
     replay(model, corpus, sessions[0], 2, True)
     for i, s in enumerate(sessions):
@@ -154,8 +159,10 @@ def main():
             for r in rows:
                 r["session"] = s["id"][:12]
             res[name] += rows
-            print(f"{s['id'][:12]} {name:6s}: {len(rows)} turns, median TTFT {statistics.median(r['ttft_s'] for r in rows)*1e3:.0f} ms",
+            print(f"{s['id'][:12]} {name:6s}: {len(rows)} turns, TTFT p50 {pct([r['ttft_s'] for r in rows], .5)*1e3:.0f} "
+                  f"p90 {pct([r['ttft_s'] for r in rows], .9)*1e3:.0f} ms, ITL p50 {pct([r['itl_s'] for r in rows], .5)*1e3:.1f} ms",
                   flush=True)
+            save("agentx_replay_partial", {"rows": res})   # keep data if the run is stopped
     MODE["custom"] = False
     summ = {}
     for name, rows in res.items():

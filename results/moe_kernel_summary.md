@@ -158,3 +158,40 @@ Bound check: real useful FLOPs × 1.40 padding at 10.6 TFLOPS comes to ~123 ms, 
 - **MC=3, or MC=4 with single-step loads:** no gain or spills. kb=2 matters more.
 - **Scalar-ALU path for chunks with ≤4 rows:** would cut padded MMA work by 11% (S=256) to 18% (S=128), but the kernel is ALU-issue-bound, which is exactly what that path consumes. Not built.
 - **int8 B operand:** bf16 × int8 → f32 MMA runs at the same rate as half and is exact. It would replace ~2.5 ALU ops per weight with ~0.25, plus a per-64-k-group accumulator rescale. It needs a different K layout, because today one MMA mixes the two groups of a 128-k step. This is the most promising next lever: a deeper rewrite with an estimated 10–20% at S ≥ 128.
+
+---
+
+# Step 4d: AgentX replay, before/after (small sample)
+
+2026-11-29. `bench/agentx_replay.py --sessions 2 --turns 12`. Raw data: `results/agentx_replay.json`.
+
+**Setup.**
+- InferenceX AgentX v1.0 traces (`semianalysisai/cc-traces-weka-062126`), main-agent stream only, single user, think time not replayed.
+- Only 11 of 393 sessions stay within 64k context, which is what fits on a 32 GB M5. These two are the longest of them.
+- Reply decode is timed for 32 tokens; turn latency extrapolates decode to the full `out`.
+- before = stock MLX MoE, after = custom kernel for every prefill chunk. Decode uses the stock path in both.
+
+| 24 turns, contexts 0.1k–47k | before p50 | before p90 | after p50 | after p90 |
+|---|---|---|---|---|
+| TTFT (ms) | 710 | 7207 | 654 | 7743 |
+| inter-token latency (ms) | 53.5 | 111 | 54.5 | 90 |
+| interactivity (tok/s/user, 1/ITL) | 18.7 | 9.0 | 18.4 | 11.2 |
+| turn latency (s) | 9.9 | 55.6 | 9.9 | 57.8 |
+
+Paired per turn (after / before TTFT, median):
+
+| new tokens in the turn | turns | after / before |
+|---|---|---|
+| 1–64 | 9 | 1.04 |
+| 65–512 | 7 | 0.91 |
+| 513–4096 | 6 | 0.91 |
+| >4096 (the 36–40k first prefills) | 2 | 1.02 |
+
+- **Midfill turns are ~9% faster to first token.** That's smaller than the 1.2–1.4× forward speedup at 8k context. At 37–47k context, attention takes a much larger share of a midfill, so a faster MoE moves TTFT less.
+- **Turns with 1 new token are unchanged.** They take the decode path, as expected.
+- **Measurement noise is about ±5%.** In session `c4b21b8d9ec3`, "after" was 4–5% slower even on code paths that are identical in both variants (1-token turns, decode). That drift also covers that session's +7–10% on its 1.4k and 1.9k-token turns. Session `979ae6377c88`, which ran "after" first, is 8–12% faster on every midfill turn.
+- **Interactivity is unchanged:** about 18.5 tok/s per user at p50, and turn latency p50 is 9.9 s for both. Turns are dominated by decoding ~600 tokens at 50–55 ms/token, at 40k+ context.
+- **ITL p90 is set by outliers.** Some first decodes right after a 36–40k-token cold prefill take 1.5–2.1 s per token.
+- **The next interactivity lever is decode at long context**, i.e. attention reading the KV cache and the KV format (8-bit KV), not midfill MoE.
+
+The sample is small: 2 sessions and 24 turns, from sessions chosen because they fit in memory, so treat these as directional.
