@@ -29,6 +29,8 @@ from .trace_parse import intervals
 
 def parse(label):
     m = re.match(r"(.*?):(.*?)\s+\(python", label)
+    if not m:  # unlabeled buffer (e.g. a blit or wait)
+        return label.strip(), label.strip()
     return m.group(1).strip(), m.group(2).strip().split(" & ")[-1]
 
 

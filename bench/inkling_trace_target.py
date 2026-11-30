@@ -2,7 +2,8 @@
 
 Same region / marker protocol as bench/trace_target.py, so bench/trace_report.py reads it.
 Each region is one prefill chunk of real text (hidden states only, as generate_step does).
-INK_FUSED=1 traces the fused path (kernels/inkling_prefill.py).
+INK_FUSED=1 traces the fused path (kernels/inkling_prefill.py). INK_MODE=decode traces
+16 greedy decode tokens per region instead.
 
     xcrun xctrace record --template 'Metal System Trace' --output traces/ink_ops.trace \
         --env MLX_MAX_OPS_PER_BUFFER=1 --env PYTHONPATH=$PWD/third_party/mlx-lm-inkling \
@@ -48,6 +49,30 @@ def main():
         mx.eval(lm(mx.array(toks)[None], cache=cache))
 
     fwd(make_prompt_cache(model), ids[:CHUNK])
+    mode = os.environ.get("INK_MODE", "prefill")
+    if mode == "decode":  # 16 greedy tokens per region via generate_step, at each depth
+        from mlx_lm.generate import generate_step
+        caches = {}
+        for d in depths:
+            cache = make_prompt_cache(model)
+            for j in range(0, d, CHUNK):
+                fwd(cache, ids[j:min(d, j + CHUNK)])
+            caches[d] = cache
+        for d, cache in caches.items():   # warm-up
+            for _ in generate_step(mx.array(ids[d:d + 1]), model, max_tokens=4, prompt_cache=cache):
+                pass
+        t_marker = marker()
+        for d, cache in caches.items():
+            for r in range(2):
+                def go():
+                    for _ in generate_step(mx.array(ids[d + 1:d + 2]), model, max_tokens=16, prompt_cache=cache):
+                        pass
+                region(f"decode@{d}#{r}", go, {"d": d, "tokens": 16})
+        mx.synchronize()
+        time.sleep(GAP)
+        with open(out + ".regions.json", "w") as fh:
+            json.dump({"marker_ns": t_marker, "regions": names}, fh, indent=1)
+        return
     t_marker = marker()
     for d in depths:
         for r in range(2):

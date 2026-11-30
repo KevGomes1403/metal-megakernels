@@ -195,6 +195,14 @@ _SOURCE = """
         Otile.template row_bin_op<MulOp>(factor);
         simdgroup_barrier(mem_flags::mem_none);
 
+        // P in fp16 for P @ V (fp16 P x bf16 V): an fp32 P operand is rounded below fp16 on NAX;
+        // fp16 P matches the stock kernel's precision at full speed (fp16 V would cost ~35%)
+        metal::vec<half, 8> Ph[TK];
+        STEEL_PRAGMA_UNROLL
+        for (short ik = 0; ik < TK; ik++) {
+            STEEL_PRAGMA_UNROLL
+            for (short i = 0; i < 8; i++) Ph[ik][i] = half(Stile.frag_at(0, ik)[i]);
+        }
         STEEL_PRAGMA_UNROLL
         for (short id = 0; id < TV; id += 2) {
             if (id == 4) threadgroup_barrier(mem_flags::mem_none);
@@ -204,7 +212,7 @@ _SOURCE = """
                 const device T* Vp = V + (k0 + ik * kU) * ldv + id * kU;
                 if (last_k) Vtile.load_rows(Vp, ldv, lim_rows_k - ik * kU);
                 else Vtile.load(Vp, ldv);
-                otile_t::NAXFrag_t::mma(Otile.frag_at(0, id), Otile.frag_at(0, id + 1), Stile.frag_at(0, ik),
+                otile_t::NAXFrag_t::mma(Otile.frag_at(0, id), Otile.frag_at(0, id + 1), Ph[ik],
                                         metal::false_type{}, Vtile.frag_at(0, 0), Vtile.frag_at(0, 1),
                                         metal::false_type{});
             }
