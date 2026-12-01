@@ -1,0 +1,48 @@
+{
+ "600": {
+  "ctx": 600,
+  "preds_match": true,
+  "ref_preds": [
+   149862,
+   150509,
+   151505,
+   62
+  ],
+  "mk_preds": [
+   149862,
+   150509,
+   151505,
+   62
+  ],
+  "accepted_ref": 2,
+  "accepted_mk": null,
+  "emit_match": true,
+  "visit_rel_diff_max": 0.0199,
+  "visit_rel_diff_median": 0.00448,
+  "continuation_agree": 24,
+  "n": 24
+ },
+ "1500": {
+  "ctx": 1500,
+  "preds_match": true,
+  "ref_preds": [
+   13,
+   67,
+   8,
+   8
+  ],
+  "mk_preds": [
+   13,
+   67,
+   8,
+   8
+  ],
+  "accepted_ref": 2,
+  "accepted_mk": null,
+  "emit_match": true,
+  "visit_rel_diff_max": 0.0746,
+  "visit_rel_diff_median": 0.01153,
+  "continuation_agree": 24,
+  "n": 24
+ }
+}

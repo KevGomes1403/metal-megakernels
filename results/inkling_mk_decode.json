@@ -1,0 +1,30 @@
+{
+ "600": {
+  "ctx": 600,
+  "build_s": 0.3,
+  "first_token_match": true,
+  "visit_rel_diff_max": 0.0074,
+  "visit_rel_diff_median": 0.00341,
+  "first_bad_visits": [],
+  "tokens_agree_prefix": 32,
+  "n": 32,
+  "mk_ms_tok": 49.29,
+  "mk_first_launch_s": 0.06,
+  "fused_ms_tok": 51.61,
+  "fused_generate_ms_tok": 47.1
+ },
+ "1500": {
+  "ctx": 1500,
+  "build_s": 0.0,
+  "first_token_match": true,
+  "visit_rel_diff_max": 0.0217,
+  "visit_rel_diff_median": 0.00407,
+  "first_bad_visits": [],
+  "tokens_agree_prefix": 32,
+  "n": 32,
+  "mk_ms_tok": 49.71,
+  "mk_first_launch_s": 0.06,
+  "fused_ms_tok": 50.65,
+  "fused_generate_ms_tok": 47.76
+ }
+}

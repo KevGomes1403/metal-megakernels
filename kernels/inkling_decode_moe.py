@@ -25,12 +25,20 @@ inline float e4m3(uint8_t b) {
     const float v = e == 0 ? float(m) * 0.001953125f : as_type<float>(((e + 120u) << 23) | (m << 20));
     return (b & 128) ? -v : v;
 }
-// dot of 16 fp4 values (q) with x[0..15]
+// dot of 16 fp4 values (q) with x[0..15]. A nibble's bits placed in fp16 (sign << 12 | magnitude << 9)
+// give value / 2^14, two nibbles per integer op; a per-lane FP4[] constant-table lookup serializes
+// (MoE decode GEMVs 108 -> 118 GB/s in the megakernel bench).
 inline float dot16(uint2 q, thread const float* x) {
     float a = 0.0f;
-    for (int i = 0; i < 8; i++) a += x[i] * FP4[(q.x >> (4 * i)) & 15];
-    for (int i = 0; i < 8; i++) a += x[8 + i] * FP4[(q.y >> (4 * i)) & 15];
-    return a;
+    for (int s = 0; s < 4; s++) {
+        uint t = (q.x >> (4 * s)) & 0x000F000Fu;
+        half2 h = as_type<half2>(((t & 0x00080008u) << 12) | ((t & 0x00070007u) << 9));
+        a += float(h.x) * x[s] + float(h.y) * x[4 + s];
+        t = (q.y >> (4 * s)) & 0x000F000Fu;
+        h = as_type<half2>(((t & 0x00080008u) << 12) | ((t & 0x00070007u) << 9));
+        a += float(h.x) * x[8 + s] + float(h.y) * x[12 + s];
+    }
+    return a * 16384.0f;
 }
 """
 

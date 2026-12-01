@@ -1,0 +1,381 @@
+<title>Inside the Inkling Megakernel</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,500..800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one reading column, wide figures; a logic-analyzer look where amber always means "barrier". */
+:root{
+  --bg:#f4f6f8;--panel:#ffffff;--ink:#18212b;--mut:#566474;--line:#d5dce3;--code:#eaeef2;
+  --bar:#c77700;--bad:#c0362c;
+  --stream:#2563b8;--attn:#7a4fc4;--moe:#c2531b;--row:#0f8577;--ctl:#b0306f;--off:#dfe5ea;
+  --disp:"Archivo",system-ui,sans-serif;--body:"IBM Plex Sans",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0f151b;--panel:#161e27;--ink:#e3e9ef;--mut:#94a3b3;--line:#2a3644;--code:#1d2732;
+  --bar:#f2a73b;--bad:#ff7a6e;--stream:#5c9bf0;--attn:#ab87f0;--moe:#f08a55;--row:#3cc0ae;--ctl:#ea6fa8;--off:#27323e;color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f151b;--panel:#161e27;--ink:#e3e9ef;--mut:#94a3b3;--line:#2a3644;--code:#1d2732;
+  --bar:#f2a73b;--bad:#ff7a6e;--stream:#5c9bf0;--attn:#ab87f0;--moe:#f08a55;--row:#3cc0ae;--ctl:#ea6fa8;--off:#27323e;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:15.5px/1.6 var(--body)}
+.wrap{max-width:1000px;margin:0 auto;padding-block:32px 80px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1,h2,h3{font-family:var(--disp);line-height:1.15;text-wrap:balance;margin:0}
+h1{font-size:clamp(30px,6vw,52px);font-weight:800;font-stretch:115%}
+h2{font-size:26px;font-weight:700;margin:64px 0 12px;padding-top:18px;border-top:2px solid var(--ink)}
+h3{font-size:17px;font-weight:700;margin:28px 0 8px}
+p,ul,ol{max-width:68ch;margin:10px 0}
+li{margin:4px 0}
+a{color:var(--stream)}
+.lede{font-size:18px;color:var(--mut)}
+code{font:0.88em var(--mono);background:var(--code);padding:1px 4px;border-radius:3px;overflow-wrap:anywhere}
+pre{font:12.5px/1.55 var(--mono);background:var(--code);padding:14px 16px;overflow-x:auto;border-radius:4px;margin:12px 0}
+pre code{background:none;padding:0;overflow-wrap:normal;font-size:inherit}
+pre .c{color:var(--mut)} pre .b{color:var(--bar);font-weight:500}
+nav{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:18px;font:13px var(--mono)}
+.fig{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:16px;margin:16px 0;min-width:0}
+.scroll{overflow-x:auto}
+.cap{font-size:13px;color:var(--mut);margin:10px 0 0;max-width:80ch}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;vertical-align:top;padding:7px 12px 7px 0;border-bottom:1px solid var(--line)}
+th{font:500 11.5px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.key{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12.5px;color:var(--mut);margin-bottom:12px}
+.key i{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+button{font:500 13px var(--body);background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--ink)} button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--stream);outline-offset:2px}
+.ctrls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+svg{display:block;max-width:none} svg text{fill:var(--ink);font:11.5px var(--mono)} svg .m{fill:var(--mut)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.two>*{min-width:0}
+/* program map */
+#map{font:11px var(--mono)}
+.vrow{display:flex;align-items:center;gap:8px;height:17px}
+.vrow>span{width:112px;flex:none;color:var(--mut);white-space:nowrap}
+.cells{display:flex;align-items:center}
+.cell{width:14px;height:13px;border:0;border-radius:2px;padding:0;margin-right:0;flex:none}
+.cell.sync{margin-right:1px;box-shadow:3px 0 0 -0px var(--bar);margin-right:5px}
+.cell.nb{margin-right:1px}
+.cell.sel{outline:2.5px solid var(--ink);outline-offset:1px;position:relative;z-index:1}
+.cell.idle{opacity:.3}
+.explorer{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;align-items:start}
+.explorer>*{min-width:0}
+#detail{position:sticky;top:calc(env(safe-area-inset-top,0px) + 8px);margin:0}
+@media (max-width:820px){.explorer{grid-template-columns:minmax(0,1fr)}#detail{position:static;order:-1}}
+#occ{display:grid;grid-template-columns:repeat(20,1fr);grid-template-rows:repeat(16,9px);grid-auto-flow:column;gap:1.5px;margin:8px 0}
+#occ div{background:var(--off);border-radius:1px}
+dl{margin:8px 0 0;font-size:13.5px} dt{font:500 11px var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin-top:8px} dd{margin:0;overflow-wrap:anywhere}
+.words{display:flex;flex-wrap:wrap;gap:3px}
+.w{border:1px solid var(--line);border-radius:3px;padding:4px 7px;font:12px var(--mono);text-align:center;min-width:48px}
+.w small{display:block;font-size:10px;color:var(--mut)}
+.w.h{border-color:var(--ink)} .w.f{border-color:var(--bar);border-width:2px}
+.dep td:first-child{white-space:nowrap}
+.dot{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:7px}
+.yes{color:var(--bar);font-weight:600;white-space:nowrap}.no{color:var(--mut);white-space:nowrap}
+.chal{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px 28px;padding:16px 0;border-bottom:1px solid var(--line)}
+.chal h3{grid-column:1/-1;margin:0}.chal p{margin:0;font-size:14.5px}
+.chal b{display:block;font:500 11px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
+@media (max-width:640px){.chal{grid-template-columns:minmax(0,1fr)}}
+.hbar{display:grid;grid-template-columns:170px minmax(0,1fr) 76px;gap:10px;align-items:center;font-size:13px;margin:5px 0}
+.hbar div i{display:block;height:13px;border-radius:2px}
+.hbar span:last-child{text-align:right;font-variant-numeric:tabular-nums;font-family:var(--mono);font-size:12px}
+@media (max-width:560px){.hbar{grid-template-columns:110px minmax(0,1fr) 66px}}
+input[type=range]{flex:1;min-width:160px}
+</style>
+<div class="wrap">
+<header>
+<h1>Inside the Inkling megakernel</h1>
+<p class="lede">One Metal dispatch that decodes many tokens of Inkling-2-Mini on a base M5. This page builds it up from the problem it solves, using the real 802-instruction program for one token.</p>
+<nav><a href="#why">1 Why</a><a href="#grid">2 The grid</a><a href="#isa">3 Interpreter</a><a href="#token">4 One token</a><a href="#deps">5 Dependencies</a><a href="#barrier">6 Barrier</a><a href="#loop">7 Loop and state</a><a href="#gpu">8 GPU problems</a><a href="#prog">9 Programming problems</a><a href="#score">10 Scorecard</a></nav>
+</header>
+
+<h2 id="why">1. Why put a model in one kernel?</h2>
+<p>Decoding one token is a long chain of steps, and each step needs the previous step's output. Inkling runs 48 layer visits per token (layers 0–5, then 6–17 three times, then 18–23). Almost all of the bytes are weight reads in matrix-vector products. At batch 1 those are limited by memory bandwidth.</p>
+<div class="fig"><div id="bytes"></div><p class="cap">Weight bytes read per decoded token, summed over the dumped program: <b>5.58 GB</b>, which takes at least 43.6 ms at 128 GB/s. KV-cache reads come on top and grow with context.</p></div>
+<p>The rest of the token is glue: norms, short convolutions, routing, residuals. These kernels move almost no data, so their time is mostly the cost of being a separate kernel. On this machine a tiny kernel in a dependent chain costs about <b>2.3–3 µs</b>, and the fused MLX path runs roughly 550 small kernels per token.</p>
+<div class="fig scroll"><svg id="timeline" width="940" height="262" viewBox="0 0 940 262" role="img" aria-label="Timeline comparing separate dispatches with one persistent dispatch"></svg>
+<p class="cap">Schematic, not to scale. Both designs wait between dependent steps. A megakernel replaces the dispatch boundary (about 2.5 µs) with a spin barrier inside the kernel (about 0.3–1 µs).</p></div>
+<div class="fig scroll"><table>
+<tr><th></th><th>Fused path (many kernels)</th><th>Megakernel (one kernel)</th></tr>
+<tr><td>Unit of work</td><td>One MLX op or custom kernel per step</td><td>One 32-word instruction per step</td></tr>
+<tr><td>Who sequences</td><td>CPU builds a graph per token; Metal runs the dispatches in order</td><td>Every threadgroup walks the same program by itself</td></tr>
+<tr><td>Ordering between steps</td><td>MLX tracks buffer dependencies and Metal enforces them</td><td>You decide, per instruction, whether a grid barrier follows</td></tr>
+<tr><td>Grid shape</td><td>Chosen per kernel</td><td>One shape for everything: 20 × 512 threads</td></tr>
+<tr><td>Register budget</td><td>Allocated per kernel</td><td>One allocation, shared by all 49 op variants</td></tr>
+<tr><td>Buffers</td><td>Bound as arguments</td><td>Reached through a table of 905 GPU addresses</td></tr>
+<tr><td>Token loop</td><td>CPU, once per token (<code>generate_step</code> overlaps it asynchronously)</td><td>A loop instruction; the CPU launches once for N tokens</td></tr>
+<tr><td>If something goes wrong</td><td>A bad kernel errors or finishes</td><td>A missed barrier gives silent wrong data; a stuck one can wedge the GPU</td></tr>
+</table></div>
+<p>The math is meant to be the same. The megakernel reuses most of the fused path's kernel bodies and keeps its bf16 rounding points. What differs is the control structure.</p>
+
+<h2 id="grid">2. The grid: 20 threadgroups that never leave</h2>
+<p>The dispatch is <code>grid = G × TPG</code> with <code>G = 20</code> and <code>TPG = 512</code>: 10,240 threads, or 1,024 per GPU core on the 10-core M5. Each threadgroup has 16 SIMD-groups of 32 lanes, so the grid holds 320 SIMD-groups. Think of them as 320 long-lived workers.</p>
+<p>In a normal kernel a threadgroup does one tile of work and exits, and the hardware schedules the next one in its place. Here no threadgroup exits until the whole program ends. That changes three things:</p>
+<ul>
+<li><b>Work assignment is yours.</b> Each op maps its rows or tiles onto <code>(tg, sgi, lane)</code> arithmetically. The schedule is static, with no queue and no stealing.</li>
+<li><b>All 20 must be resident together.</b> A barrier waits for every threadgroup. If one has not been scheduled because the others occupy the cores, nobody advances.</li>
+<li><b>Everyone must agree on the barrier sequence.</b> All control flow that affects barriers has to be identical in every threadgroup.</li>
+</ul>
+
+<h2 id="isa">3. The interpreter</h2>
+<p>The kernel is a small virtual machine. The host writes a program (an array of instructions) once. Each thread holds its own program counter <code>pc</code>, and all threads run the same sequence.</p>
+<pre><code><span class="c">// kernels/inkling_mk.py, trimmed</span>
+uint epoch = 0, loop_i = 0;
+for (uint pc = 0; pc &lt; NINS; pc++) {
+    const device uint* in = prog + pc * 32;
+    const uint op = in[0], n = in[1], k = in[2], flags = in[3];
+    const device uint* p = in + 4;                     <span class="c">// op-specific words</span>
+    if (op == 0) break;
+    switch (op) {
+        case 15: <span class="c">/* loop: jump back, with optional early exit */</span> break;
+        case 16: op_a(PTR(float, p[0]), ...); break;   <span class="c">// 49 variants, generated</span>
+        ...
+    }
+    <span class="b">if (!(flags &amp; 1u) &amp;&amp; !grid_sync(bar, (++epoch) * G, ...)) return;</span>
+}</code></pre>
+<h3>One real instruction</h3>
+<p>This is the query projection in the second pass of layer 11: a 6552 × 2304 bf16 GEMV. Pointers are indices into the address table, and the rest are offsets and strides.</p>
+<div class="fig"><div class="words" id="words"></div><p class="cap">32 words in total; unused words are zero. The amber word is <code>flags</code>: bit 0 set means no barrier after this instruction. Bits 8–15 can rotate which physical threadgroup takes virtual threadgroup 0; the decode program does not use that yet.</p></div>
+<h3>Why a pointer table</h3>
+<p>One kernel cannot take 905 buffer arguments. A tiny helper kernel reads each array's GPU address (<code>(ulong)&amp;x[0]</code>), and the megakernel binds only the program, the address table and a sync buffer. The consequences are easy to miss:</p>
+<ul>
+<li>The arrays must be resident. The code calls <code>mx.set_wired_limit()</code> to cover them.</li>
+<li>MLX no longer knows the kernel reads or writes them. It cannot order other work against them or keep them alive, so <code>Ptrs</code> holds references and evaluates every array before taking its address.</li>
+</ul>
+
+<h2 id="token">4. One token, instruction by instruction</h2>
+<p>Each square is one instruction, in execution order, one row per layer visit. An <span class="yes">amber edge</span> after a square is a grid barrier. Squares that touch have no barrier between them. Click one, or use the arrow keys, to see which of the 320 SIMD-groups have work.</p>
+<div class="ctrls"><span>Context length:</span><button id="short" aria-pressed="false">600 tokens</button><button id="long" aria-pressed="true">1,500 tokens</button><button id="prev" style="margin-left:auto">← Previous</button><button id="next">Next →</button></div>
+<div class="key" id="key"></div>
+<div class="explorer">
+<div class="fig scroll" style="margin:0"><div id="map"></div></div>
+<div class="fig" id="detail" aria-live="polite"></div>
+</div>
+<p id="stats"></p>
+<p>Many instructions give work to a single threadgroup while 19 spin at the barrier. The fused path also runs those row kernels as single threadgroups (with 1,024 threads rather than 512). These are the places where independent work could be overlapped. The counts above are instructions, not time.</p>
+<p>Switch the context length and watch the global-attention visits (layers 5, 11, 17, 23). The program is identical. <code>att1p</code> handles up to 1,040 keys; beyond that it returns at once and <code>attp1</code> + <code>attp2</code> (split-K attention) do the work. Each op reads the position from GPU memory and decides for itself. The unused ones still cost their barriers.</p>
+
+<h3>Five ways to split work over a fixed grid</h3>
+<div class="fig scroll"><table>
+<tr><th>Pattern</th><th>How a worker finds its share</th><th>Used by</th></tr>
+<tr><td>Grid-wide stride</td><td><code>for (it = gsg; it &lt; items; it += nsg)</code>, where <code>gsg</code> is the SIMD-group's index in the whole grid</td><td>experts, router, gate up-projection, LM head</td></tr>
+<tr><td>Half the SIMD-groups</td><td>Only <code>sgi &lt; 8</code> in each threadgroup, 4 rows each. 512 active threads per core streamed dense rows best.</td><td>large GEMVs</td></tr>
+<tr><td>Virtual threadgroups</td><td><code>for (v = vtg; v &lt; nv; v += G)</code> runs a kernel written for <code>nv</code> threadgroups on 20 physical ones</td><td>row kernels (<code>nv = 1</code>), attention (<code>nv = 8</code> heads)</td></tr>
+<tr><td>Thread stride</td><td><code>for (c = tg * TPG + tid; c &lt; total; c += G * TPG)</code></td><td>MoE combine, conv-state commit</td></tr>
+<tr><td>One worker</td><td><code>if (tg == 0 &amp;&amp; tid == 0)</code></td><td>expert plan, accept, advance</td></tr>
+</table></div>
+
+<h2 id="deps">5. Where barriers are needed</h2>
+<p>The rule: <b>put a barrier between A and B if any threadgroup in B might touch data that a different threadgroup in A writes, and at least one of the two accesses is a write.</b> In decode, nearly every step reads the whole output vector of the step before it, produced by many threadgroups, so nearly every boundary needs one. A layer visit shows the exceptions. This is the longest kind (layer 11 on its second pass: global attention with message gates).</p>
+<div class="fig scroll"><table class="dep" id="dep"></table>
+<p class="cap">Buffer names match <code>MKModel</code>. <code>hid</code> is the per-visit hidden state, <code>bank</code> holds messages from the previous pass.</p></div>
+<h3>The three ways a barrier is skipped here</h3>
+<ul>
+<li><b>Disjoint outputs, shared input.</b> The q, k and v GEMVs read different slices of <code>s3</code> and write different rows of <code>projv</code>. A threadgroup that finishes q early starts on k. That saves 2 barriers in each of 28 visits.</li>
+<li><b>Mutually exclusive paths.</b> <code>att1p</code> and <code>attp1</code> never both do work, so the boundary between them in global layers has nothing to protect. That saves 8.</li>
+<li><b>Not within an instruction.</b> Steps inside one op (attention's bias, scan and merge) only share data within a threadgroup, so a cheap <code>threadgroup_barrier</code> is enough. The virtual-threadgroup loop also needs one between iterations, because they reuse the same threadgroup memory.</li>
+</ul>
+<p>802 instructions minus 64 skipped barriers leaves <b>738 grid barriers per token</b>. Skipping one wrongly does not crash. It produces a race that may only show up under different timing.</p>
+
+<h2 id="barrier">6. How threads synchronize</h2>
+<p>Metal gives you <code>threadgroup_barrier</code> and <code>simdgroup_barrier</code>, and nothing that spans the grid. The grid barrier is built from one atomic counter in device memory, in two levels: threads agree inside their threadgroup, then one representative per threadgroup agrees with the others.</p>
+<pre><code>threadgroup_barrier(mem_flags::mem_device);        <span class="c">// 1. all 512 threads done writing</span>
+if (tid == 0) {                                    <span class="c">// one representative</span>
+    atomic_thread_fence(mem_device, seq_cst, thread_scope_device);   <span class="c">// 2. publish</span>
+    <span class="b">atomic_fetch_add_explicit(bar, 1u, relaxed);       // 3. "we arrived"</span>
+    uint n = 0, ok = 1;
+    <span class="b">while (atomic_load_explicit(bar, relaxed) &lt; target) {            // 4. spin</span>
+        if ((++n &amp; 255u) == 0 &amp;&amp; atomic_load_explicit(abort_flag, relaxed)) { ok = 0; break; }
+        if (n &gt;= BAR_LIMIT) { atomic_store_explicit(abort_flag, 1u, relaxed); ok = 0; break; }
+    }
+    atomic_thread_fence(mem_device, seq_cst, thread_scope_device);   <span class="c">// 5. acquire</span>
+    tg_ok[0] = ok;
+}
+threadgroup_barrier(mem_flags::mem_device);        <span class="c">// 6. release the other 511</span></code></pre>
+
+<h3>Try it</h3>
+<div class="fig">
+<div class="ctrls"><button id="play">Play</button><input type="range" id="t" min="0" max="100" value="38" aria-label="Time"><button id="stuck" aria-pressed="false">Leave TG 4 unscheduled</button></div>
+<div class="scroll"><svg id="sim" width="900" height="236" viewBox="0 0 900 236" role="img" aria-label="Barrier simulation"></svg></div>
+<p id="simtext" class="cap" aria-live="polite"></p>
+</div>
+
+<h3>Why the counter never needs resetting</h3>
+<p>The target is <code>epoch × G</code>, and the counter only grows. A reset would create a race between a fast threadgroup re-arriving and a slow one still reading the old value.</p>
+<p>Passing barrier <i>e</i> really does mean all 20 arrived at <i>e</i>. A threadgroup can add its arrival for <i>e</i>+1 only after it has passed <i>e</i>. So by induction, no later arrivals can exist until all 20 arrivals for <i>e</i> are in, and the count cannot reach <i>e</i> × 20 early. (A 32-bit counter wraps after about 290,000 tokens at 14,760 increments each.)</p>
+<h3>Why the data is visible afterwards</h3>
+<p>An atomic count says who arrived. It says nothing about ordinary writes, because the atomics are relaxed. Visibility comes from this chain:</p>
+<ol>
+<li>A writer's stores become visible to its representative through the first <code>threadgroup_barrier(mem_device)</code>.</li>
+<li>The representative's device-scope fence, then its increment, publishes them.</li>
+<li>A peer representative observes the count, then fences.</li>
+<li>The second threadgroup barrier passes that view on to the peer's 511 other threads.</li>
+</ol>
+<p><code>bench/mk_barrier_probe.py</code> tests this on the hardware: every threadgroup writes data, syncs, then checks all peers' words, with both plain and atomic reads. Treat it as verified on this M5 and re-test on new chips.</p>
+
+<h2 id="loop">7. The loop, and who owns the state</h2>
+<div class="fig scroll"><svg id="loopsvg" width="900" height="150" viewBox="0 0 900 150" role="img" aria-label="Round structure: forward, accept, commit, advance, loop"></svg></div>
+<p>The last instruction jumps to <code>pc = 0</code> until the round count is reached or an early-exit word in memory says enough tokens were emitted. Every threadgroup evaluates the condition itself. They agree because the word was written before the previous barrier.</p>
+<p>The program never changes between tokens. Everything that varies lives in buffers that instructions read:</p>
+<div class="fig scroll"><table>
+<tr><th>What varies</th><th>How the static program handles it</th></tr>
+<tr><td>Position and next token</td><td>State words: <code>st[0]</code> position, <code>st[1]</code> input token, <code>st[2]</code> tokens emitted, <code>st[3]</code> drafts accepted</td></tr>
+<tr><td>Which 8 of 128 experts</td><td><code>routing</code> writes ids; <code>plan</code> lists the unique ones; the expert ops index weights by id with pointer arithmetic</td></tr>
+<tr><td>Growing KV cache</td><td>Preallocated at launch. Sliding-window layers use a ring of 1,040 slots (<code>position % 1040</code>). Global layers use a linear buffer, int8 or bf16.</td></tr>
+<tr><td>Short or long context</td><td>Both attention paths are in the program; each checks the position</td></tr>
+<tr><td>Rejected speculative drafts</td><td>Ops only read the conv states. <code>commit</code> rebuilds them at the accepted prefix. The ring's 16 spare slots stop rejected writes from clobbering live keys.</td></tr>
+</table></div>
+<p>The megakernel copies the KV and conv state out of the MLX caches after prefill and then owns it. <code>max_new</code> is fixed at construction, because nothing can be reallocated while the kernel runs. <code>kernels/inkling_mk_spec.py</code> uses the same machine to run draft, verify, accept and commit rounds with the DSpark drafter, with no CPU in between.</p>
+
+<h2 id="gpu">8. What a megakernel asks of the GPU, and the answers</h2>
+<div id="gpuc"></div>
+
+<h2 id="prog">9. What makes it hard to program</h2>
+<div id="progc"></div>
+
+<h2 id="score">10. Scorecard</h2>
+<div class="fig"><div id="speed"></div><p class="cap">1,500-token context, int8 global KV, one run of <code>bench/mk_decode_check.py</code> (<code>results/inkling_mk_decode.json</code>). All 32 greedy tokens matched the fused path, and the largest per-visit hidden-state difference was 2.2% relative (median 0.36%).</p></div>
+<p>Read these with care. Session noise on this machine has been 10–20%, so a 1.5% gap from one run is within it. The fused path also measured 47–57 ms at other contexts in <code>results/inkling_kernels.md</code>, so these absolute numbers are slow for both. Use <code>bench/mk_speed.py</code>, which interleaves rounds, for a real comparison.</p>
+<p>The small gain is what the arithmetic predicts. About 550 kernel boundaries at 2.5 µs is 1.4 ms. An earlier 751-instruction version of the program spent about 0.6 ms in barriers and loop overhead. The difference is under 1 ms on a token that must stream 5.6 GB.</p>
+<h3>Levers the structure opens (untested)</h3>
+<ul>
+<li><b>Load before the barrier.</b> Weights don't depend on activations, so a threadgroup could fetch its first rows of the next op before it waits.</li>
+<li><b>Overlap independent work.</b> Use rotation and skipped barriers so that single-threadgroup ops run on different cores at once.</li>
+<li><b>Finer dependencies.</b> Replace some grid barriers with per-tile counters where an op only needs part of the previous output, such as attention head by head.</li>
+</ul>
+<h3>Where to read the code</h3>
+<div class="fig scroll"><table>
+<tr><th>File</th><th>Contents</th></tr>
+<tr><td><code>kernels/inkling_mk.py</code></td><td>Barrier, interpreter, base ops, pointer table, launcher</td></tr>
+<tr><td><code>kernels/inkling_mk_model.py</code></td><td>Model ops, program builder (<code>forward</code>, <code>_visit</code>, <code>commit</code>), state</td></tr>
+<tr><td><code>bench/mk_barrier_probe.py</code></td><td>Residency, memory visibility, barrier cost</td></tr>
+<tr><td><code>bench/mk_abort_check.py</code></td><td>Proves a stuck grid exits</td></tr>
+<tr><td><code>bench/mk_decode_check.py</code></td><td>Per-visit correctness against the fused path</td></tr>
+<tr><td><code>bench/mk_profile.py</code></td><td>Knockout profiling</td></tr>
+</table></div>
+</div>
+<script>
+const D={"visits":[[0,0],[1,0],[2,0],[3,0],[4,0],[5,0],[6,0],[7,0],[8,0],[9,0],[10,0],[11,0],[12,0],[13,0],[14,0],[15,0],[16,0],[17,0],[6,1],[7,1],[8,1],[9,1],[10,1],[11,1],[12,1],[13,1],[14,1],[15,1],[16,1],[17,1],[6,2],[7,2],[8,2],[9,2],[10,2],[11,2],[12,2],[13,2],[14,2],[15,2],[16,2],[17,2],[18,0],[19,0],[20,0],[21,0],[22,0],[23,0]],"swa":[true,true,true,true,true,false,true,true,true,true,true,false,true,true,true,true,true,false,true,true,true,true,true,false],"prog":[["embed",0,0,0,[]],["attn_in",0,0,0,[]],["gemv",8600,2304,0,[9,8,10,0,0,0,1,1,1073741824,0,2304,8704]],["qkv",0,0,0,[]],["att1p",0,0,0,[]],["gemv",2304,3072,0,[25,24,26,0,0,0,1,1,1073741824,0,3072,2304]],["post",0,0,0,[]],["router",128,2304,0,[]],["routing",0,0,0,[]],["plan",0,0,0,[]],["moe_up",2304,2304,0,[]],["moe_down_a",2304,1152,0,[]],["moe_down_b",2304,0,0,[]],["attn_in",0,0,0,[]],["gemv",8600,2304,0,[54,8,10,0,0,8704,1,1,1073741824,0,2304,8704]],["qkv",0,0,0,[]],["att1p",0,0,0,[]],["gemv",2304,3072,0,[64,24,26,0,0,2304,1,1,1073741824,0,3072,2304]],["post",0,0,0,[]],["router",128,2304,0,[]],["routing",0,0,0,[]],["plan",0,0,0,[]],["moe_up",2304,2304,0,[]],["moe_down_a",2304,1152,0,[]],["moe_down_b",2304,0,0,[]],["attn_in",0,0,0,[]],["gemv",8600,2304,0,[81,8,10,0,0,17408,1,1,1073741824,0,2304,8704]],["qkv",0,0,0,[]],["att1p",0,0,0,[]],["gemv",2304,3072,0,[91,24,26,0,0,4608,1,1,1073741824,0,3072,2304]],["post",0,0,0,[]],["router",128,2304,0,[]],["routing",0,0,0,[]],["plan",0,0,0,[]],["moe_up",2304,2304,0,[]],["moe_down_a",2304,1152,0,[]],["moe_down_b",2304,0,0,[]],["attn_in",0,0,0,[]],["gemv",8600,2304,0,[108,8,10,0,0,26112,1,1,1073741824,0,2304,8704]],["qkv",0,0,0,[]],["att1p",0,0,0,[]],["gemv",2304,3072,0,[118,24,26,0,0,6912,1,1,1073741824,0,3072,2304]],["post",0,0,0,[]],["router",128,2304,0,[]],["routing",0,0,0,[]],["plan",0,0,0,[]],["moe_up",2304,2304,0,[]],["moe_down_a",2304,1152,0,[]],["moe_down_b",2304,0,0,[]],["attn_in",0,0,0,[]],["gemv",8600,2304,0,[135,8,10,0,0,34816,1,1,1073741824,0,2304,8704]],["qkv",0,0,0,[]],["att1p",0,0,0,[]],["gemv",2304,3072,0,[145,24,26,0,0,9216,1,1,1073741824,0,3072,2304]],["post",0,0,0,[]],["router",128,2304,0,[]],["routing",0,0,0,[]],["plan",0,0,0,[]],["moe_up",2304,2304,0,[]],["moe_down_a",2304,1152,0,[]],["moe_down_b",2304,0,0,[]],["attn_in",0,0,0,[]],["gemv",6552,2304,1,[162,8,10,0,0,43520,1,1,1073741824,0,2304,8704]],["gemv",1056,2304,1,[162,8,10,6552,2304,50072,1,1,1073741824,0,2304,8704]],["gemv",1056,2304,0,[162,8,10,7608,4608,51128,1,1,1073741824,0,2304,8704]],["qkv",0,0,0,[]],["att1p",0,0,1,[]],["attp1",0,0,0,[]],["attp2",0,0,0,[]],["gemv",2304,3072,0,[177,24,26,0,0,11520,1,1,1073741824,0,3072,2304]],["post",0,0,0,[]],["router",128,2304,0,[]],["routing",0,0,0,[]],["plan",0,0,0,[]],["moe_up",2304,2304,0,[]],["moe_down_a",2304,1152,0,[]],["moe_down_b",2304,0,0,[]],["attn_in",0,0,0,[]],["gemv",8600,2304,0,[194,8,10,0,0,52224,1,1,1073741824,0,2304,8704]],["qkv",0,0,0,[]],["att1p",0,0,0,[]],["gemv",2304,3072,0,[204,24,26,0,0,13824,1,1,1073741824,0,3072,2304]],["post",0,0,0,[]],["router",128,2304,0,[]],["routing",0,0,0,[]],["plan",0,0,0,[]],["moe_up",2304,2304,0,[]],["moe_down_a",2304,1152,0,[]],["moe_down_b",2304,0,0,[]],["attn_in",0,0,0,[]],["gemv",8600,2304,0,[221,8,10,0,0,60928,1,1,1073741824,0,2304,8704]],["qkv",0,0,0,[]],["att1p",0,0,0,[]],["gemv",2304,3072,0,[231,24,26,0,0,16128,1,1,1073741824,0,3072,2304]],["post",0,0,0,[]],["router",128,2304,0,[]],["routing",0,0,0,[]],["plan",0,0,0,[]],["moe_up",2304,2304,0,[]],["moe_down_a",2304,1152,0,[]],["moe_down_b",2304,0,0,[]],["attn_in",0,0,0,[]],["gemv",8600,2304,0,[248,8,10,0,0,69632,1,1,1073741824,0,2304,8704]],["qkv",0,0,0,[]],["att1p",0,0,0,[]],["gemv",2304,3072,0,[258,24,26,0,0,18432,1,1,1073741824,0,3072,2304]],["post",0,0,0,[]],["router",128,2304,0,[]],["routing",0,0,0,[]],["plan",0,0,0,[]],["moe_up",2304,2304,0,[]],["moe_down_a",2304,1152,0,[]],["moe_down_b",2304,0,0,[]],["attn_in",0,0,0,[]],["gemv",8600,2304,0,[275,8,10,0,0,78336,1,1,1073741824,0,2304,8704]],["qkv",0,0,0,[]],["att1p",0,0,0,[]],["gemv",2304,3072,0,[285,24,26,0,0,20736,1,1,1073741824,0,3072,2304]],["post",0,0,0,[]],["router",128,2304,0,[]],["routing",0,0,0,[]],["plan",0,0,0,[]],["moe_up",2304,2304,0,[]],["moe_down_a",2304,1152,0,[]],["moe_down_b",2304,0,0,[]],["attn_in",0,0,0,[]],["gemv",8600,2304,0,[302,8,10,0,0,87040,1,1,1073741824,0,2304,8704]],["qkv",0,0,0,[]],["att1p",0,0,0,[]],["gemv",2304,3072,0,[312,24,26,0,0,23040,1,1,1073741824,0,3072,2304]],["post",0,0,0,[]],["router",128,2304,0,[]],["routing",0,0,0,[]],["plan",0,0,0,[]],["moe_up",2304,2304,0,[]],["moe_down_a",2304,1152,0,[]],["moe_down_b",2304,0,0,[]],["attn_in",0,0,0,[]],["gemv",6552,2304,1,[329,8,10,0,0,95744,1,1,1073741824,0,2304,8704]],["gemv",1056,2304,1,[329,8,10,6552,2304,102296,1,1,1073741824,0,2304,8704]],["gemv",1056,2304,0,[329,8,10,7608,4608,103352,1,1,1073741824,0,2304,8704]],["qkv",0,0,0,[]],["att1p",0,0,1,[]],["attp1",0,0,0,[]],["attp2",0,0,0,[]],["gemv",2304,3072,0,[341,24,26,0,0,25344,1,1,1073741824,0,3072,2304]],["post",0,0,0,[]],["router",128,2304,0,[]],["routing",0,0,0,[]],["plan",0,0,0,[]],["moe_up",2304,2304,0,[]],["moe_down_a",2304,1152,0,[]],["moe_down_b",2304,0,0,[]],["attn_in",0,0,0,[]],["gemv",8600,2304,0,[358,8,10,0,0,104448,1,1,1073741824,0,2304,8704]],["qkv",0,0,0,[]],["att1p",0,0,0,[]],["gemv",2304,3072,0,[368,24,26,0,0,27648,1,1,1073741824,0,3072,2304]],["post",0,0,0,[]],["router",128,2304,0,[]],["routing",0,0,0,[]],["plan",0,0,0,[]],["moe_up",2304,2304,0,[]],["moe_down_a",2304,1152,0,[]],["moe_down_b",2304,0,0,[]],["attn_in",0,0,0,[]],["gemv",8600,2304,0,[385,8,10,0,0,113152,1,1,1073741824,0,2304,8704]],["qkv",0,0,0,[]],["att1p",0,0,0,[]],["gemv",2304,3072,0,[395,24,26,0,0,29952,1,1,1073741824,0,3072,2304]],["post",0,0,0,[]],["router",128,2304,0,[]],["routing",0,0,0,[]],["plan",0,0,0,[]],["moe_up",2304,2304,0,[]],["moe_down_a",2304,1152,0,[]],["moe_down_b",2304,0,0,[]],["attn_in",0,0,0,[]],["gemv",8600,2304,0,[412,8,10,0,0,121856,1,1,1073741824,0,2304,8704]],["qkv",0,0,0,[]],["att1p",0,0,0,[]],["gemv",2304,3072,0,[422,24,26,0,0,32256,1,1,1073741824,0,3072,2304]],["post",0,0,0,[]],["router",128,2304,0,[]],["routing",0,0,0,[]],["plan",0,0,0,[]],["moe_up",2304,2304,0,[]],["moe_down_a",2304,1152,0,[]],["moe_down_b",2304,0,0,[]],["attn_in",0,0,0,[]],["gemv",8600,2304,0,[439,8,10,0,0,130560,1,1,1073741824,0,2304,8704]],["qkv",0,0,0,[]],["att1p",0,0,0,[]],["gemv",2304,3072,0,[449,24,26,0,0,34560,1,1,1073741824,0,3072,2304]],["post",0,0,0,[]],["router",128,2304,0,[]],["routing",0,0,0,[]],["plan",0,0,0,[]],["moe_up",2304,2304,0,[]],["moe_down_a",2304,1152,0,[]],["moe_down_b",2304,0,0,[]],["attn_in",0,0,0,[]],["gemv",8600,2304,0,[466,8,10,0,0,139264,1,1,1073741824,0,2304,8704]],["qkv",0,0,0,[]],["att1p",0,0,0,[]],["gemv",2304,3072,0,[476,24,26,0,0,36864,1,1,1073741824,0,3072,2304]],["post",0,0,0,[]],["router",128,2304,0,[]],["routing",0,0,0,[]],["plan",0,0,0,[]],["moe_up",2304,2304,0,[]],["moe_down_a",2304,1152,0,[]],["moe_down_b",2304,0,0,[]],["attn_in",0,0,0,[]],["gemv",6552,2304,1,[493,8,10,0,0,147968,1,1,1073741824,0,2304,8704]],["gemv",1056,2304,1,[493,8,10,6552,2304,154520,1,1,1073741824,0,2304,8704]],["gemv",1056,2304,0,[493,8,10,7608,4608,155576,1,1,1073741824,0,2304,8704]],["qkv",0,0,0,[]],["att1p",0,0,1,[]],["attp1",0,0,0,[]],["attp2",0,0,0,[]],["gemv",2304,3072,0,[505,24,26,0,0,39168,1,1,1073741824,0,3072,2304]],["post",0,0,0,[]],["router",128,2304,0,[]],["routing",0,0,0,[]],["plan",0,0,0,[]],["moe_up",2304,2304,0,[]],["moe_down_a",2304,1152,0,[]],["moe_down_b",2304,0,0,[]],["msgbank",0,0,0,[]],["attn_in",0,0,0,[]],["gemv",192,4608,0,[523,522,524,0,0,0,1,1,64,4608,4608,192]],["gate_up",0,0,0,[524,525,521,7,526,3,1,0,0,1,0,0]],["rms_ln",0,0,0,[526,527,8,3,1,0,0,0,0,0,0,0]],["gemv",6552,2304,1,[194,8,10,0,0,156672,1,1,1073741824,0,2304,8704]],["gemv",1024,2304,1,[194,8,10,6552,2304,163224,1,1,1073741824,0,2304,8704]],["gemv",1024,2304,0,[194,8,10,7576,4608,164248,1,1,1073741824,0,2304,8704]],["qkv",0,0,0,[]],["att1p",0,0,0,[]],["gemv",2304,3072,0,[204,24,26,0,0,41472,1,1,1073741824,0,3072,2304]],["post",0,0,0,[]],["gemv",64,4608,0,[535,534,536,0,0,0,1,1,1073741824,0,4608,64]],["gate_up",0,0,0,[536,537,533,7,538,1,1,0,3,1,0,0]],["rms_ln",0,0,0,[538,208,32,1,1,0,0,0,0,0,0,0]],["router",128,2304,0,[]],["routing",0,0,0,[]],["plan",0,0,0,[]],["moe_up",2304,2304,0,[]],["moe_down_a",2304,1152,0,[]],["moe_down_b",2304,0,0,[]],["attn_in",0,0,0,[]],["gemv",192,4608,0,[540,522,524,0,0,0,1,1,64,4608,4608,192]],["gate_up",0,0,0,[524,541,521,7,526,3,1,9216,0,1,0,0]],["rms_ln",0,0,0,[526,542,8,3,1,0,0,0,0,0,0,0]],["gemv",6552,2304,1,[221,8,10,0,0,165376,1,1,1073741824,0,2304,8704]],["gemv",1024,2304,1,[221,8,10,6552,2304,171928,1,1,1073741824,0,2304,8704]],["gemv",1024,2304,0,[221,8,10,7576,4608,172952,1,1,1073741824,0,2304,8704]],["qkv",0,0,0,[]],["att1p",0,0,0,[]],["gemv",2304,3072,0,[231,24,26,0,0,43776,1,1,1073741824,0,3072,2304]],["post",0,0,0,[]],["gemv",64,4608,0,[548,534,536,0,0,0,1,1,1073741824,0,4608,64]],["gate_up",0,0,0,[536,549,533,7,538,1,1,9216,3,1,0,0]],["rms_ln",0,0,0,[538,235,32,1,1,0,0,0,0,0,0,0]],["router",128,2304,0,[]],["routing",0,0,0,[]],["plan",0,0,0,[]],["moe_up",2304,2304,0,[]],["moe_down_a",2304,1152,0,[]],["moe_down_b",2304,0,0,[]],["attn_in",0,0,0,[]],["gemv",192,4608,0,[551,522,524,0,0,0,1,1,64,4608,4608,192]],["gate_up",0,0,0,[524,552,521,7,526,3,1,18432,0,1,0,0]],["rms_ln",0,0,0,[526,553,8,3,1,0,0,0,0,0,0,0]],["gemv",6552,2304,1,[248,8,10,0,0,174080,1,1,1073741824,0,2304,8704]],["gemv",1024,2304,1,[248,8,10,6552,2304,180632,1,1,1073741824,0,2304,8704]],["gemv",1024,2304,0,[248,8,10,7576,4608,181656,1,1,1073741824,0,2304,8704]],["qkv",0,0,0,[]],["att1p",0,0,0,[]],["gemv",2304,3072,0,[258,24,26,0,0,46080,1,1,1073741824,0,3072,2304]],["post",0,0,0,[]],["gemv",64,4608,0,[559,534,536,0,0,0,1,1,1073741824,0,4608,64]],["gate_up",0,0,0,[536,560,533,7,538,1,1,18432,3,1,0,0]],["rms_ln",0,0,0,[538,262,32,1,1,0,0,0,0,0,0,0]],["router",128,2304,0,[]],["routing",0,0,0,[]],["plan",0,0,0,[]],["moe_up",2304,2304,0,[]],["moe_down_a",2304,1152,0,[]],["moe_down_b",2304,0,0,[]],["attn_in",0,0,0,[]],["gemv",192,4608,0,[562,522,524,0,0,0,1,1,64,4608,4608,192]],["gate_up",0,0,0,[524,563,521,7,526,3,1,27648,0,1,0,0]],["rms_ln",0,0,0,[526,564,8,3,1,0,0,0,0,0,0,0]],["gemv",6552,2304,1,[275,8,10,0,0,182784,1,1,1073741824,0,2304,8704]],["gemv",1024,2304,1,[275,8,10,6552,2304,189336,1,1,1073741824,0,2304,8704]],["gemv",1024,2304,0,[275,8,10,7576,4608,190360,1,1,1073741824,0,2304,8704]],["qkv",0,0,0,[]],["att1p",0,0,0,[]],["gemv",2304,3072,0,[285,24,26,0,0,48384,1,1,1073741824,0,3072,2304]],["post",0,0,0,[]],["gemv",64,4608,0,[570,534,536,0,0,0,1,1,1073741824,0,4608,64]],["gate_up",0,0,0,[536,571,533,7,538,1,1,27648,3,1,0,0]],["rms_ln",0,0,0,[538,289,32,1,1,0,0,0,0,0,0,0]],["router",128,2304,0,[]],["routing",0,0,0,[]],["plan",0,0,0,[]],["moe_up",2304,2304,0,[]],["moe_down_a",2304,1152,0,[]],["moe_down_b",2304,0,0,[]],["attn_in",0,0,0,[]],["gemv",192,4608,0,[573,522,524,0,0,0,1,1,64,4608,4608,192]],["gate_up",0,0,0,[524,574,521,7,526,3,1,36864,0,1,0,0]],["rms_ln",0,0,0,[526,575,8,3,1,0,0,0,0,0,0,0]],["gemv",6552,2304,1,[302,8,10,0,0,191488,1,1,1073741824,0,2304,8704]],["gemv",1024,2304,1,[302,8,10,6552,2304,198040,1,1,1073741824,0,2304,8704]],["gemv",1024,2304,0,[302,8,10,7576,4608,199064,1,1,1073741824,0,2304,8704]],["qkv",0,0,0,[]],["att1p",0,0,0,[]],["gemv",2304,3072,0,[312,24,26,0,0,50688,1,1,1073741824,0,3072,2304]],["post",0,0,0,[]],["gemv",64,4608,0,[581,534,536,0,0,0,1,1,1073741824,0,4608,64]],["gate_up",0,0,0,[536,582,533,7,538,1,1,36864,3,1,0,0]],["rms_ln",0,0,0,[538,316,32,1,1,0,0,0,0,0,0,0]],["router",128,2304,0,[]],["routing",0,0,0,[]],["plan",0,0,0,[]],["moe_up",2304,2304,0,[]],["moe_down_a",2304,1152,0,[]],["moe_down_b",2304,0,0,[]],["attn_in",0,0,0,[]],["gemv",192,4608,0,[584,522,524,0,0,0,1,1,64,4608,4608,192]],["gate_up",0,0,0,[524,585,521,7,526,3,3,46080,0,1,0,0]],["rms_ln",0,0,0,[526,328,8,3,1,0,0,0,0,0,0,0]],["gemv",6552,2304,1,[329,8,10,0,0,200192,1,1,1073741824,0,2304,8704]],["gemv",1056,2304,1,[329,8,10,6552,2304,206744,1,1,1073741824,0,2304,8704]],["gemv",1056,2304,0,[329,8,10,7608,4608,207800,1,1,1073741824,0,2304,8704]],["qkv",0,0,0,[]],["att1p",0,0,1,[]],["attp1",0,0,0,[]],["attp2",0,0,0,[]],["gemv",2304,3072,0,[341,24,26,0,0,52992,1,1,1073741824,0,3072,2304]],["post",0,0,0,[]],["gemv",64,4608,0,[593,534,536,0,0,0,1,1,1073741824,0,4608,64]],["gate_up",0,0,0,[536,594,533,7,538,1,1,46080,3,1,0,0]],["rms_ln",0,0,0,[538,345,32,1,1,0,0,0,0,0,0,0]],["router",128,2304,0,[]],["routing",0,0,0,[]],["plan",0,0,0,[]],["moe_up",2304,2304,0,[]],["moe_down_a",2304,1152,0,[]],["moe_down_b",2304,0,0,[]],["attn_in",0,0,0,[]],["gemv",192,4608,0,[596,522,524,0,0,0,1,1,64,4608,4608,192]],["gate_up",0,0,0,[524,597,521,7,526,3,1,55296,0,1,0,0]],["rms_ln",0,0,0,[526,598,8,3,1,0,0,0,0,0,0,0]],["gemv",6552,2304,1,[358,8,10,0,0,208896,1,1,1073741824,0,2304,8704]],["gemv",1024,2304,1,[358,8,10,6552,2304,215448,1,1,1073741824,0,2304,8704]],["gemv",1024,2304,0,[358,8,10,7576,4608,216472,1,1,1073741824,0,2304,8704]],["qkv",0,0,0,[]],["att1p",0,0,0,[]],["gemv",2304,3072,0,[368,24,26,0,0,55296,1,1,1073741824,0,3072,2304]],["post",0,0,0,[]],["gemv",64,4608,0,[604,534,536,0,0,0,1,1,1073741824,0,4608,64]],["gate_up",0,0,0,[536,605,533,7,538,1,1,55296,3,1,0,0]],["rms_ln",0,0,0,[538,372,32,1,1,0,0,0,0,0,0,0]],["router",128,2304,0,[]],["routing",0,0,0,[]],["plan",0,0,0,[]],["moe_up",2304,2304,0,[]],["moe_down_a",2304,1152,0,[]],["moe_down_b",2304,0,0,[]],["attn_in",0,0,0,[]],["gemv",192,4608,0,[607,522,524,0,0,0,1,1,64,4608,4608,192]],["gate_up",0,0,0,[524,608,521,7,526,3,1,64512,0,1,0,0]],["rms_ln",0,0,0,[526,609,8,3,1,0,0,0,0,0,0,0]],["gemv",6552,2304,1,[385,8,10,0,0,217600,1,1,1073741824,0,2304,8704]],["gemv",1024,2304,1,[385,8,10,6552,2304,224152,1,1,1073741824,0,2304,8704]],["gemv",1024,2304,0,[385,8,10,7576,4608,225176,1,1,1073741824,0,2304,8704]],["qkv",0,0,0,[]],["att1p",0,0,0,[]],["gemv",2304,3072,0,[395,24,26,0,0,57600,1,1,1073741824,0,3072,2304]],["post",0,0,0,[]],["gemv",64,4608,0,[615,534,536,0,0,0,1,1,1073741824,0,4608,64]],["gate_up",0,0,0,[536,616,533,7,538,1,1,64512,3,1,0,0]],["rms_ln",0,0,0,[538,399,32,1,1,0,0,0,0,0,0,0]],["router",128,2304,0,[]],["routing",0,0,0,[]],["plan",0,0,0,[]],["moe_up",2304,2304,0,[]],["moe_down_a",2304,1152,0,[]],["moe_down_b",2304,0,0,[]],["attn_in",0,0,0,[]],["gemv",192,4608,0,[618,522,524,0,0,0,1,1,64,4608,4608,192]],["gate_up",0,0,0,[524,619,521,7,526,3,1,73728,0,1,0,0]],["rms_ln",0,0,0,[526,620,8,3,1,0,0,0,0,0,0,0]],["gemv",6552,2304,1,[412,8,10,0,0,226304,1,1,1073741824,0,2304,8704]],["gemv",1024,2304,1,[412,8,10,6552,2304,232856,1,1,1073741824,0,2304,8704]],["gemv",1024,2304,0,[412,8,10,7576,4608,233880,1,1,1073741824,0,2304,8704]],["qkv",0,0,0,[]],["att1p",0,0,0,[]],["gemv",2304,3072,0,[422,24,26,0,0,59904,1,1,1073741824,0,3072,2304]],["post",0,0,0,[]],["gemv",64,4608,0,[626,534,536,0,0,0,1,1,1073741824,0,4608,64]],["gate_up",0,0,0,[536,627,533,7,538,1,1,73728,3,1,0,0]],["rms_ln",0,0,0,[538,426,32,1,1,0,0,0,0,0,0,0]],["router",128,2304,0,[]],["routing",0,0,0,[]],["plan",0,0,0,[]],["moe_up",2304,2304,0,[]],["moe_down_a",2304,1152,0,[]],["moe_down_b",2304,0,0,[]],["attn_in",0,0,0,[]],["gemv",192,4608,0,[629,522,524,0,0,0,1,1,64,4608,4608,192]],["gate_up",0,0,0,[524,630,521,7,526,3,1,82944,0,1,0,0]],["rms_ln",0,0,0,[526,631,8,3,1,0,0,0,0,0,0,0]],["gemv",6552,2304,1,[439,8,10,0,0,235008,1,1,1073741824,0,2304,8704]],["gemv",1024,2304,1,[439,8,10,6552,2304,241560,1,1,1073741824,0,2304,8704]],["gemv",1024,2304,0,[439,8,10,7576,4608,242584,1,1,1073741824,0,2304,8704]],["qkv",0,0,0,[]],["att1p",0,0,0,[]],["gemv",2304,3072,0,[449,24,26,0,0,62208,1,1,1073741824,0,3072,2304]],["post",0,0,0,[]],["gemv",64,4608,0,[637,534,536,0,0,0,1,1,1073741824,0,4608,64]],["gate_up",0,0,0,[536,638,533,7,538,1,1,82944,3,1,0,0]],["rms_ln",0,0,0,[538,453,32,1,1,0,0,0,0,0,0,0]],["router",128,2304,0,[]],["routing",0,0,0,[]],["plan",0,0,0,[]],["moe_up",2304,2304,0,[]],["moe_down_a",2304,1152,0,[]],["moe_down_b",2304,0,0,[]],["attn_in",0,0,0,[]],["gemv",192,4608,0,[640,522,524,0,0,0,1,1,64,4608,4608,192]],["gate_up",0,0,0,[524,641,521,7,526,3,1,92160,0,1,0,0]],["rms_ln",0,0,0,[526,642,8,3,1,0,0,0,0,0,0,0]],["gemv",6552,2304,1,[466,8,10,0,0,243712,1,1,1073741824,0,2304,8704]],["gemv",1024,2304,1,[466,8,10,6552,2304,250264,1,1,1073741824,0,2304,8704]],["gemv",1024,2304,0,[466,8,10,7576,4608,251288,1,1,1073741824,0,2304,8704]],["qkv",0,0,0,[]],["att1p",0,0,0,[]],["gemv",2304,3072,0,[476,24,26,0,0,64512,1,1,1073741824,0,3072,2304]],["post",0,0,0,[]],["gemv",64,4608,0,[648,534,536,0,0,0,1,1,1073741824,0,4608,64]],["gate_up",0,0,0,[536,649,533,7,538,1,1,92160,3,1,0,0]],["rms_ln",0,0,0,[538,480,32,1,1,0,0,0,0,0,0,0]],["router",128,2304,0,[]],["routing",0,0,0,[]],["plan",0,0,0,[]],["moe_up",2304,2304,0,[]],["moe_down_a",2304,1152,0,[]],["moe_down_b",2304,0,0,[]],["attn_in",0,0,0,[]],["gemv",192,4608,0,[651,522,524,0,0,0,1,1,64,4608,4608,192]],["gate_up",0,0,0,[524,652,521,7,526,3,3,101376,0,1,0,0]],["rms_ln",0,0,0,[526,492,8,3,1,0,0,0,0,0,0,0]],["gemv",6552,2304,1,[493,8,10,0,0,252416,1,1,1073741824,0,2304,8704]],["gemv",1056,2304,1,[493,8,10,6552,2304,258968,1,1,1073741824,0,2304,8704]],["gemv",1056,2304,0,[493,8,10,7608,4608,260024,1,1,1073741824,0,2304,8704]],["qkv",0,0,0,[]],["att1p",0,0,1,[]],["attp1",0,0,0,[]],["attp2",0,0,0,[]],["gemv",2304,3072,0,[505,24,26,0,0,66816,1,1,1073741824,0,3072,2304]],["post",0,0,0,[]],["gemv",64,4608,0,[660,534,536,0,0,0,1,1,1073741824,0,4608,64]],["gate_up",0,0,0,[536,661,533,7,538,1,1,101376,3,1,0,0]],["rms_ln",0,0,0,[538,509,32,1,1,0,0,0,0,0,0,0]],["router",128,2304,0,[]],["routing",0,0,0,[]],["plan",0,0,0,[]],["moe_up",2304,2304,0,[]],["moe_down_a",2304,1152,0,[]],["moe_down_b",2304,0,0,[]],["msgbank",0,0,0,[]],["attn_in",0,0,0,[]],["gemv",192,4608,0,[523,522,524,0,0,0,1,1,64,4608,4608,192]],["gate_up",0,0,0,[524,525,521,7,526,3,1,110592,0,1,0,0]],["rms_ln",0,0,0,[526,527,8,3,1,0,0,0,0,0,0,0]],["gemv",6552,2304,1,[194,8,10,0,0,261120,1,1,1073741824,0,2304,8704]],["gemv",1024,2304,1,[194,8,10,6552,2304,267672,1,1,1073741824,0,2304,8704]],["gemv",1024,2304,0,[194,8,10,7576,4608,268696,1,1,1073741824,0,2304,8704]],["qkv",0,0,0,[]],["att1p",0,0,0,[]],["gemv",2304,3072,0,[204,24,26,0,0,69120,1,1,1073741824,0,3072,2304]],["post",0,0,0,[]],["gemv",64,4608,0,[535,534,536,0,0,0,1,1,1073741824,0,4608,64]],["gate_up",0,0,0,[536,537,533,7,538,1,1,110592,3,1,0,0]],["rms_ln",0,0,0,[538,208,32,1,1,0,0,0,0,0,0,0]],["router",128,2304,0,[]],["routing",0,0,0,[]],["plan",0,0,0,[]],["moe_up",2304,2304,0,[]],["moe_down_a",2304,1152,0,[]],["moe_down_b",2304,0,0,[]],["attn_in",0,0,0,[]],["gemv",192,4608,0,[540,522,524,0,0,0,1,1,64,4608,4608,192]],["gate_up",0,0,0,[524,541,521,7,526,3,1,119808,0,1,0,0]],["rms_ln",0,0,0,[526,542,8,3,1,0,0,0,0,0,0,0]],["gemv",6552,2304,1,[221,8,10,0,0,269824,1,1,1073741824,0,2304,8704]],["gemv",1024,2304,1,[221,8,10,6552,2304,276376,1,1,1073741824,0,2304,8704]],["gemv",1024,2304,0,[221,8,10,7576,4608,277400,1,1,1073741824,0,2304,8704]],["qkv",0,0,0,[]],["att1p",0,0,0,[]],["gemv",2304,3072,0,[231,24,26,0,0,71424,1,1,1073741824,0,3072,2304]],["post",0,0,0,[]],["gemv",64,4608,0,[548,534,536,0,0,0,1,1,1073741824,0,4608,64]],["gate_up",0,0,0,[536,549,533,7,538,1,1,119808,3,1,0,0]],["rms_ln",0,0,0,[538,235,32,1,1,0,0,0,0,0,0,0]],["router",128,2304,0,[]],["routing",0,0,0,[]],["plan",0,0,0,[]],["moe_up",2304,2304,0,[]],["moe_down_a",2304,1152,0,[]],["moe_down_b",2304,0,0,[]],["attn_in",0,0,0,[]],["gemv",192,4608,0,[551,522,524,0,0,0,1,1,64,4608,4608,192]],["gate_up",0,0,0,[524,552,521,7,526,3,1,129024,0,1,0,0]],["rms_ln",0,0,0,[526,553,8,3,1,0,0,0,0,0,0,0]],["gemv",6552,2304,1,[248,8,10,0,0,278528,1,1,1073741824,0,2304,8704]],["gemv",1024,2304,1,[248,8,10,6552,2304,285080,1,1,1073741824,0,2304,8704]],["gemv",1024,2304,0,[248,8,10,7576,4608,286104,1,1,1073741824,0,2304,8704]],["qkv",0,0,0,[]],["att1p",0,0,0,[]],["gemv",2304,3072,0,[258,24,26,0,0,73728,1,1,1073741824,0,3072,2304]],["post",0,0,0,[]],["gemv",64,4608,0,[559,534,536,0,0,0,1,1,1073741824,0,4608,64]],["gate_up",0,0,0,[536,560,533,7,538,1,1,129024,3,1,0,0]],["rms_ln",0,0,0,[538,262,32,1,1,0,0,0,0,0,0,0]],["router",128,2304,0,[]],["routing",0,0,0,[]],["plan",0,0,0,[]],["moe_up",2304,2304,0,[]],["moe_down_a",2304,1152,0,[]],["moe_down_b",2304,0,0,[]],["attn_in",0,0,0,[]],["gemv",192,4608,0,[562,522,524,0,0,0,1,1,64,4608,4608,192]],["gate_up",0,0,0,[524,563,521,7,526,3,1,138240,0,1,0,0]],["rms_ln",0,0,0,[526,564,8,3,1,0,0,0,0,0,0,0]],["gemv",6552,2304,1,[275,8,10,0,0,287232,1,1,1073741824,0,2304,8704]],["gemv",1024,2304,1,[275,8,10,6552,2304,293784,1,1,1073741824,0,2304,8704]],["gemv",1024,2304,0,[275,8,10,7576,4608,294808,1,1,1073741824,0,2304,8704]],["qkv",0,0,0,[]],["att1p",0,0,0,[]],["gemv",2304,3072,0,[285,24,26,0,0,76032,1,1,1073741824,0,3072,2304]],["post",0,0,0,[]],["gemv",64,4608,0,[570,534,536,0,0,0,1,1,1073741824,0,4608,64]],["gate_up",0,0,0,[536,571,533,7,538,1,1,138240,3,1,0,0]],["rms_ln",0,0,0,[538,289,32,1,1,0,0,0,0,0,0,0]],["router",128,2304,0,[]],["routing",0,0,0,[]],["plan",0,0,0,[]],["moe_up",2304,2304,0,[]],["moe_down_a",2304,1152,0,[]],["moe_down_b",2304,0,0,[]],["attn_in",0,0,0,[]],["gemv",192,4608,0,[573,522,524,0,0,0,1,1,64,4608,4608,192]],["gate_up",0,0,0,[524,574,521,7,526,3,1,147456,0,1,0,0]],["rms_ln",0,0,0,[526,575,8,3,1,0,0,0,0,0,0,0]],["gemv",6552,2304,1,[302,8,10,0,0,295936,1,1,1073741824,0,2304,8704]],["gemv",1024,2304,1,[302,8,10,6552,2304,302488,1,1,1073741824,0,2304,8704]],["gemv",1024,2304,0,[302,8,10,7576,4608,303512,1,1,1073741824,0,2304,8704]],["qkv",0,0,0,[]],["att1p",0,0,0,[]],["gemv",2304,3072,0,[312,24,26,0,0,78336,1,1,1073741824,0,3072,2304]],["post",0,0,0,[]],["gemv",64,4608,0,[581,534,536,0,0,0,1,1,1073741824,0,4608,64]],["gate_up",0,0,0,[536,582,533,7,538,1,1,147456,3,1,0,0]],["rms_ln",0,0,0,[538,316,32,1,1,0,0,0,0,0,0,0]],["router",128,2304,0,[]],["routing",0,0,0,[]],["plan",0,0,0,[]],["moe_up",2304,2304,0,[]],["moe_down_a",2304,1152,0,[]],["moe_down_b",2304,0,0,[]],["attn_in",0,0,0,[]],["gemv",192,4608,0,[584,522,524,0,0,0,1,1,64,4608,4608,192]],["gate_up",0,0,0,[524,585,521,7,526,3,3,156672,0,1,0,0]],["rms_ln",0,0,0,[526,328,8,3,1,0,0,0,0,0,0,0]],["gemv",6552,2304,1,[329,8,10,0,0,304640,1,1,1073741824,0,2304,8704]],["gemv",1056,2304,1,[329,8,10,6552,2304,311192,1,1,1073741824,0,2304,8704]],["gemv",1056,2304,0,[329,8,10,7608,4608,312248,1,1,1073741824,0,2304,8704]],["qkv",0,0,0,[]],["att1p",0,0,1,[]],["attp1",0,0,0,[]],["attp2",0,0,0,[]],["gemv",2304,3072,0,[341,24,26,0,0,80640,1,1,1073741824,0,3072,2304]],["post",0,0,0,[]],["gemv",64,4608,0,[593,534,536,0,0,0,1,1,1073741824,0,4608,64]],["gate_up",0,0,0,[536,594,533,7,538,1,1,156672,3,1,0,0]],["rms_ln",0,0,0,[538,345,32,1,1,0,0,0,0,0,0,0]],["router",128,2304,0,[]],["routing",0,0,0,[]],["plan",0,0,0,[]],["moe_up",2304,2304,0,[]],["moe_down_a",2304,1152,0,[]],["moe_down_b",2304,0,0,[]],["attn_in",0,0,0,[]],["gemv",192,4608,0,[596,522,524,0,0,0,1,1,64,4608,4608,192]],["gate_up",0,0,0,[524,597,521,7,526,3,1,165888,0,1,0,0]],["rms_ln",0,0,0,[526,598,8,3,1,0,0,0,0,0,0,0]],["gemv",6552,2304,1,[358,8,10,0,0,313344,1,1,1073741824,0,2304,8704]],["gemv",1024,2304,1,[358,8,10,6552,2304,319896,1,1,1073741824,0,2304,8704]],["gemv",1024,2304,0,[358,8,10,7576,4608,320920,1,1,1073741824,0,2304,8704]],["qkv",0,0,0,[]],["att1p",0,0,0,[]],["gemv",2304,3072,0,[368,24,26,0,0,82944,1,1,1073741824,0,3072,2304]],["post",0,0,0,[]],["gemv",64,4608,0,[604,534,536,0,0,0,1,1,1073741824,0,4608,64]],["gate_up",0,0,0,[536,605,533,7,538,1,1,165888,3,1,0,0]],["rms_ln",0,0,0,[538,372,32,1,1,0,0,0,0,0,0,0]],["router",128,2304,0,[]],["routing",0,0,0,[]],["plan",0,0,0,[]],["moe_up",2304,2304,0,[]],["moe_down_a",2304,1152,0,[]],["moe_down_b",2304,0,0,[]],["attn_in",0,0,0,[]],["gemv",192,4608,0,[607,522,524,0,0,0,1,1,64,4608,4608,192]],["gate_up",0,0,0,[524,608,521,7,526,3,1,175104,0,1,0,0]],["rms_ln",0,0,0,[526,609,8,3,1,0,0,0,0,0,0,0]],["gemv",6552,2304,1,[385,8,10,0,0,322048,1,1,1073741824,0,2304,8704]],["gemv",1024,2304,1,[385,8,10,6552,2304,328600,1,1,1073741824,0,2304,8704]],["gemv",1024,2304,0,[385,8,10,7576,4608,329624,1,1,1073741824,0,2304,8704]],["qkv",0,0,0,[]],["att1p",0,0,0,[]],["gemv",2304,3072,0,[395,24,26,0,0,85248,1,1,1073741824,0,3072,2304]],["post",0,0,0,[]],["gemv",64,4608,0,[615,534,536,0,0,0,1,1,1073741824,0,4608,64]],["gate_up",0,0,0,[536,616,533,7,538,1,1,175104,3,1,0,0]],["rms_ln",0,0,0,[538,399,32,1,1,0,0,0,0,0,0,0]],["router",128,2304,0,[]],["routing",0,0,0,[]],["plan",0,0,0,[]],["moe_up",2304,2304,0,[]],["moe_down_a",2304,1152,0,[]],["moe_down_b",2304,0,0,[]],["attn_in",0,0,0,[]],["gemv",192,4608,0,[618,522,524,0,0,0,1,1,64,4608,4608,192]],["gate_up",0,0,0,[524,619,521,7,526,3,1,184320,0,1,0,0]],["rms_ln",0,0,0,[526,620,8,3,1,0,0,0,0,0,0,0]],["gemv",6552,2304,1,[412,8,10,0,0,330752,1,1,1073741824,0,2304,8704]],["gemv",1024,2304,1,[412,8,10,6552,2304,337304,1,1,1073741824,0,2304,8704]],["gemv",1024,2304,0,[412,8,10,7576,4608,338328,1,1,1073741824,0,2304,8704]],["qkv",0,0,0,[]],["att1p",0,0,0,[]],["gemv",2304,3072,0,[422,24,26,0,0,87552,1,1,1073741824,0,3072,2304]],["post",0,0,0,[]],["gemv",64,4608,0,[626,534,536,0,0,0,1,1,1073741824,0,4608,64]],["gate_up",0,0,0,[536,627,533,7,538,1,1,184320,3,1,0,0]],["rms_ln",0,0,0,[538,426,32,1,1,0,0,0,0,0,0,0]],["router",128,2304,0,[]],["routing",0,0,0,[]],["plan",0,0,0,[]],["moe_up",2304,2304,0,[]],["moe_down_a",2304,1152,0,[]],["moe_down_b",2304,0,0,[]],["attn_in",0,0,0,[]],["gemv",192,4608,0,[629,522,524,0,0,0,1,1,64,4608,4608,192]],["gate_up",0,0,0,[524,630,521,7,526,3,1,193536,0,1,0,0]],["rms_ln",0,0,0,[526,631,8,3,1,0,0,0,0,0,0,0]],["gemv",6552,2304,1,[439,8,10,0,0,339456,1,1,1073741824,0,2304,8704]],["gemv",1024,2304,1,[439,8,10,6552,2304,346008,1,1,1073741824,0,2304,8704]],["gemv",1024,2304,0,[439,8,10,7576,4608,347032,1,1,1073741824,0,2304,8704]],["qkv",0,0,0,[]],["att1p",0,0,0,[]],["gemv",2304,3072,0,[449,24,26,0,0,89856,1,1,1073741824,0,3072,2304]],["post",0,0,0,[]],["gemv",64,4608,0,[637,534,536,0,0,0,1,1,1073741824,0,4608,64]],["gate_up",0,0,0,[536,638,533,7,538,1,1,193536,3,1,0,0]],["rms_ln",0,0,0,[538,453,32,1,1,0,0,0,0,0,0,0]],["router",128,2304,0,[]],["routing",0,0,0,[]],["plan",0,0,0,[]],["moe_up",2304,2304,0,[]],["moe_down_a",2304,1152,0,[]],["moe_down_b",2304,0,0,[]],["attn_in",0,0,0,[]],["gemv",192,4608,0,[640,522,524,0,0,0,1,1,64,4608,4608,192]],["gate_up",0,0,0,[524,641,521,7,526,3,1,202752,0,1,0,0]],["rms_ln",0,0,0,[526,642,8,3,1,0,0,0,0,0,0,0]],["gemv",6552,2304,1,[466,8,10,0,0,348160,1,1,1073741824,0,2304,8704]],["gemv",1024,2304,1,[466,8,10,6552,2304,354712,1,1,1073741824,0,2304,8704]],["gemv",1024,2304,0,[466,8,10,7576,4608,355736,1,1,1073741824,0,2304,8704]],["qkv",0,0,0,[]],["att1p",0,0,0,[]],["gemv",2304,3072,0,[476,24,26,0,0,92160,1,1,1073741824,0,3072,2304]],["post",0,0,0,[]],["gemv",64,4608,0,[648,534,536,0,0,0,1,1,1073741824,0,4608,64]],["gate_up",0,0,0,[536,649,533,7,538,1,1,202752,3,1,0,0]],["rms_ln",0,0,0,[538,480,32,1,1,0,0,0,0,0,0,0]],["router",128,2304,0,[]],["routing",0,0,0,[]],["plan",0,0,0,[]],["moe_up",2304,2304,0,[]],["moe_down_a",2304,1152,0,[]],["moe_down_b",2304,0,0,[]],["attn_in",0,0,0,[]],["gemv",192,4608,0,[651,522,524,0,0,0,1,1,64,4608,4608,192]],["gate_up",0,0,0,[524,652,521,7,526,3,3,211968,0,1,0,0]],["rms_ln",0,0,0,[526,492,8,3,1,0,0,0,0,0,0,0]],["gemv",6552,2304,1,[493,8,10,0,0,356864,1,1,1073741824,0,2304,8704]],["gemv",1056,2304,1,[493,8,10,6552,2304,363416,1,1,1073741824,0,2304,8704]],["gemv",1056,2304,0,[493,8,10,7608,4608,364472,1,1,1073741824,0,2304,8704]],["qkv",0,0,0,[]],["att1p",0,0,1,[]],["attp1",0,0,0,[]],["attp2",0,0,0,[]],["gemv",2304,3072,0,[505,24,26,0,0,94464,1,1,1073741824,0,3072,2304]],["post",0,0,0,[]],["gemv",64,4608,0,[660,534,536,0,0,0,1,1,1073741824,0,4608,64]],["gate_up",0,0,0,[536,661,533,7,538,1,1,211968,3,1,0,0]],["rms_ln",0,0,0,[538,509,32,1,1,0,0,0,0,0,0,0]],["router",128,2304,0,[]],["routing",0,0,0,[]],["plan",0,0,0,[]],["moe_up",2304,2304,0,[]],["moe_down_a",2304,1152,0,[]],["moe_down_b",2304,0,0,[]],["attn_in",0,0,0,[]],["gemv",8600,2304,0,[741,8,10,0,0,365568,1,1,1073741824,0,2304,8704]],["qkv",0,0,0,[]],["att1p",0,0,0,[]],["gemv",2304,3072,0,[751,24,26,0,0,96768,1,1,1073741824,0,3072,2304]],["post",0,0,0,[]],["router",128,2304,0,[]],["routing",0,0,0,[]],["plan",0,0,0,[]],["moe_up",2304,2304,0,[]],["moe_down_a",2304,1152,0,[]],["moe_down_b",2304,0,0,[]],["attn_in",0,0,0,[]],["gemv",8600,2304,0,[768,8,10,0,0,374272,1,1,1073741824,0,2304,8704]],["qkv",0,0,0,[]],["att1p",0,0,0,[]],["gemv",2304,3072,0,[778,24,26,0,0,99072,1,1,1073741824,0,3072,2304]],["post",0,0,0,[]],["router",128,2304,0,[]],["routing",0,0,0,[]],["plan",0,0,0,[]],["moe_up",2304,2304,0,[]],["moe_down_a",2304,1152,0,[]],["moe_down_b",2304,0,0,[]],["attn_in",0,0,0,[]],["gemv",8600,2304,0,[795,8,10,0,0,382976,1,1,1073741824,0,2304,8704]],["qkv",0,0,0,[]],["att1p",0,0,0,[]],["gemv",2304,3072,0,[805,24,26,0,0,101376,1,1,1073741824,0,3072,2304]],["post",0,0,0,[]],["router",128,2304,0,[]],["routing",0,0,0,[]],["plan",0,0,0,[]],["moe_up",2304,2304,0,[]],["moe_down_a",2304,1152,0,[]],["moe_down_b",2304,0,0,[]],["attn_in",0,0,0,[]],["gemv",8600,2304,0,[820,8,10,0,0,391680,1,1,1073741824,0,2304,8704]],["qkv",0,0,0,[]],["att1p",0,0,0,[]],["gemv",2304,3072,0,[830,24,26,0,0,103680,1,1,1073741824,0,3072,2304]],["post",0,0,0,[]],["router",128,2304,0,[]],["routing",0,0,0,[]],["plan",0,0,0,[]],["moe_up",2304,2304,0,[]],["moe_down_a",2304,1152,0,[]],["moe_down_b",2304,0,0,[]],["attn_in",0,0,0,[]],["gemv",8600,2304,0,[845,8,10,0,0,400384,1,1,1073741824,0,2304,8704]],["qkv",0,0,0,[]],["att1p",0,0,0,[]],["gemv",2304,3072,0,[855,24,26,0,0,105984,1,1,1073741824,0,3072,2304]],["post",0,0,0,[]],["router",128,2304,0,[]],["routing",0,0,0,[]],["plan",0,0,0,[]],["moe_up",2304,2304,0,[]],["moe_down_a",2304,1152,0,[]],["moe_down_b",2304,0,0,[]],["attn_in",0,0,0,[]],["gemv",6552,2304,1,[870,8,10,0,0,409088,1,1,1073741824,0,2304,8704]],["gemv",1056,2304,1,[870,8,10,6552,2304,415640,1,1,1073741824,0,2304,8704]],["gemv",1056,2304,0,[870,8,10,7608,4608,416696,1,1,1073741824,0,2304,8704]],["qkv",0,0,0,[]],["att1p",0,0,1,[]],["attp1",0,0,0,[]],["attp2",0,0,0,[]],["gemv",2304,3072,0,[882,24,26,0,0,108288,1,1,1073741824,0,3072,2304]],["post",0,0,0,[]],["router",128,2304,0,[]],["routing",0,0,0,[]],["plan",0,0,0,[]],["moe_up",2304,2304,0,[]],["moe_down_a",2304,1152,0,[]],["moe_down_b",2304,0,0,[]],["final",0,0,0,[]],["lmhead",201024,2304,0,[]],["argmax",320,0,0,[]],["accept",0,0,0,[]],["commit",0,0,0,[]],["advance",0,0,0,[]],["loop",0,0,0,[]]]};
+const $=s=>document.querySelector(s);
+const el=(t,a={},h)=>{const e=document.createElement(t);for(const k in a)e.setAttribute(k,a[k]);if(h!==undefined)e.innerHTML=h;return e};
+const svg=(p,t,a,txt)=>{const e=document.createElementNS('http://www.w3.org/2000/svg',t);for(const k in a){if(k==='style')e.style.cssText=a[k];else e.setAttribute(k,a[k])}if(txt!==undefined)e.textContent=txt;p.appendChild(e);return e};
+const C=v=>`var(--${v})`;
+function bars(id,rows,max,unit,d){for(const [n,v,c] of rows){const r=el('div',{class:'hbar'});r.innerHTML=`<span>${n}</span><div><i style="width:${v/max*100}%;background:${C(c)}"></i></div><span>${v.toFixed(d)} ${unit}</span>`;$(id).appendChild(r)}}
+bars('#bytes',[['q/k/v projections',1.905,'stream'],['expert gate/up',1.226,'moe'],['LM head',0.926,'stream'],['o_proj',0.679,'stream'],['expert down',0.613,'moe'],['message gates',0.170,'attn'],['router',0.057,'moe']],1.905,'GB',2);
+bars('#speed',[['Megakernel',61.26,'stream'],['Fused, sync loop',62.21,'row'],['Fused, generate_step',68.43,'off']],68.43,'ms',2);
+$('#speed').lastChild.querySelector('i').style.background=C('mut');
+
+/* timeline */
+(()=>{const s=$('#timeline');const ops=[['GEMV','stream',150],['norm','row',34],['route','ctl',24],['experts','moe',170],['conv','row',34]];
+const lane=(y,gap,label,gl)=>{svg(s,'text',{x:0,y:y-12},label);let x=92;ops.forEach((o,i)=>{svg(s,'rect',{x,y,width:o[2],height:30,rx:3,style:`fill:${C(o[1])}`});svg(s,'text',{x:x+o[2]/2,y:y+46,'text-anchor':'middle',class:'m'},o[0]);x+=o[2];if(i<ops.length-1){svg(s,'rect',{x:x+2,y:y+(gl?0:-3),width:gap-4,height:gl?30:36,style:`fill:${C(gl?'off':'bar')}`});x+=gap}});return x};
+svg(s,'text',{x:0,y:49,class:'m'},'GPU');lane(30,62,'Separate dispatches: each gap is end of one kernel, then launch of the next',true);
+svg(s,'text',{x:0,y:169,class:'m'},'GPU');const x=lane(150,16,'One dispatch: each amber sliver is a grid barrier; the threads stay put');
+svg(s,'rect',{x:92,y:218,width:x-92,height:2,style:`fill:${C('ink')}`});svg(s,'text',{x:92,y:240},'one kernel: the CPU is not involved until the last token');})();
+
+/* instruction words */
+(()=>{const vi=23;const starts=D.prog.map((o,i)=>o[0]==='attn_in'?i:-1).filter(i=>i>=0);
+const o=D.prog.slice(starts[vi]).find(o=>o[0]==='gemv'&&o[3]);const w=o[4];
+const f=[['op','gemv','h'],['n rows',o[1],'h'],['k cols',o[2],'h'],['flags',o[3]?1:0,'f'],['W ptr',w[0]],['x ptr',w[1]],['y ptr',w[2]],['W row0',w[3]],['x off',w[4]],['y off',w[5]],['y bf16',w[6]],['x bf16',w[7]],['x group',w[8]===1073741824?'2³⁰':w[8]],['x gstride',w[9]],['x stride',w[10]],['y stride',w[11]],['rows L',1]];
+for(const [n,v,c] of f)$('#words').appendChild(el('div',{class:'w '+(c||'')},`<small>${n}</small>${v}`));})();
+
+/* program explorer */
+const CLS={gemv:'stream',lmhead:'stream',router:'moe',moe_up:'moe',moe_down_a:'moe',moe_down_b:'moe',att1p:'attn',attp1:'attn',attp2:'attn',gate_up:'attn',msgbank:'attn',attn_in:'row',qkv:'row',post:'row',rms_ln:'row',embed:'row',final:'row',routing:'ctl',plan:'ctl',argmax:'ctl',accept:'ctl',commit:'ctl',advance:'ctl',loop:'ctl'};
+for(const [c,n] of [['stream','dense GEMV'],['attn','attention and messages'],['moe','experts'],['row','row kernels (norm, conv, residual)'],['ctl','control']])$('#key').appendChild(el('span',{},`<i style="background:${C(c)}"></i>${n}`));
+$('#key').appendChild(el('span',{},`<i style="background:${C('bar')};width:3px"></i>grid barrier`));
+const INFO={embed:['Look up the input token embedding and RMS-normalize it.','st, blk, embedding table','hid[0]'],
+attn_in:['Depth attention over earlier block states, then norm. Prepares attention inputs.','hid, blocks, bank','s3, or ai + gin'],
+gemv:['bf16 matrix × vector.','weights, input vector','output vector'],
+gate_up:['Rank-64 message gate: up-project and blend the layer state with the message.','dn, ai or h, bank','og or o2'],
+rms_ln:['RMS norm with learned weight.','og or o2','s3 or h2'],
+qkv:['Short convolutions, RoPE and norms on q/k/v; appends this position to the KV cache.','projv, conv state, position','q, r, KV cache'],
+att1p:['Single-pass attention for up to 1,040 keys, one threadgroup per KV head (8).','q, KV cache, r','yat'],
+attp1:['Split-K attention, pass 1: each threadgroup scans a 512-key chunk of one head.','q, KV cache','po, pm, pl (partials)'],
+attp2:['Split-K attention, pass 2: merge partials, add sink, apply gate.','po, pm, pl, projv','yat'],
+post:['Output convolution, residual, depth attention and MLP norm.','oprojv, hid, blocks, bank','res, h2 or h + gin2'],
+router:['fp32 router GEMV: 128 expert logits.','h2','rlog'],
+routing:['Pick the top 8 experts and their weights.','rlog','idx, wts'],
+plan:['One thread lists the unique experts and which slots use each.','idx','plan'],
+moe_up:['Gate and up projection for the routed experts, then SwiGLU.','plan, NVFP4 or mxfp8 weights, h2','act'],
+moe_down_a:['Down projection for the routed experts.','plan, weights, act','ys'],
+moe_down_b:['Weighted sum of the 8 expert outputs, convolution, residual.','ys, wts, res, conv state','next hid, mov'],
+msgbank:['Build the messages that gate the next loop pass.','hid, blocks','bank'],
+final:['Final depth attention and norm.','hid, blocks','xf'],
+lmhead:['201,024-row LM head GEMV with a partial argmax per SIMD-group.','xf, head weights','logits, part'],
+argmax:['Reduce the partials to one token id.','part','preds'],
+accept:['Emit the token (or the accepted drafts) and set the next input.','preds, blk','outtok, blk, st'],
+commit:['Update every conv state at the accepted position.','projv, oprojv, mov, st','conv states'],
+advance:['Move the position forward.','st','st[0]'],
+loop:['Jump back to instruction 0 until done.','loop counter, st','pc (private)']};
+let long=true,sel=0;
+const range=(a,b)=>Array.from({length:b-a},(_, i)=>a+i);
+const tgs=n=>range(0,16*Math.min(n,20));
+function occupancy(i){const [op,n,k,nb,w]=D.prog[i];const vis=visitOf[i];const glob=vis>=0&&!D.swa[D.visits[vis][0]];
+ const all=[range(0,320),'All 320 SIMD-groups.'];
+ if(op==='gemv'){if(n>256)return[range(0,320).filter(s=>s%16<8),'160 SIMD-groups: the lower 8 of every threadgroup, 4 rows per step.'];return[range(0,Math.min(n,320)),`${Math.min(n,320)} SIMD-groups, one row each.`]}
+ if(['attn_in','qkv','post','embed','final'].includes(op))return[tgs(1),'One threadgroup. The other 19 go straight to the barrier.'];
+ if(op==='rms_ln')return[tgs(w[3]),`${w[3]} threadgroup(s), one per vector.`];
+ if(op==='msgbank')return[tgs(12),'12 threadgroups, one per core layer.'];
+ if(op==='att1p'){if(glob&&long)return[[],'Nobody. The context is past 1,040 keys, so every thread returns at once.'];return[tgs(8),'8 threadgroups, one per KV head.']}
+ if(op==='attp1'){if(!long)return[[],'Nobody at this context. The barrier still runs.'];return[range(0,320),'24 virtual threadgroups (8 heads × 3 chunks) on 20: four threadgroups take a second one.']}
+ if(op==='attp2'){if(!long)return[[],'Nobody at this context. The barrier still runs.'];return[tgs(6),'6 threadgroups, 4 attention heads each.']}
+ if(op==='router')return[range(0,128),'128 SIMD-groups, one expert logit each.'];
+ if(op==='routing'||op==='argmax')return[[0],'One SIMD-group.'];
+ if(['plan','accept','advance'].includes(op))return[[0],'One thread (shown as its SIMD-group).'];
+ if(op==='moe_down_b')return[range(0,72),'2,304 threads, one per output channel (72 SIMD-groups).'];
+ if(op==='loop')return[range(0,320),'Every thread updates its own program counter.'];
+ return all}
+const visitOf=[];{let v=-1;D.prog.forEach((o,i)=>{if(o[0]==='attn_in')v++;visitOf[i]=['msgbank'].includes(o[0])?v+1:(['final','lmhead','argmax','accept','commit','advance','loop'].includes(o[0])?-2:v)})}
+const cells=[];{const m=$('#map');let row,key=null;D.prog.forEach((o,i)=>{const v=visitOf[i];if(v!==key){key=v;let lab=v===-1?'input':v===-2?'output':`L${D.visits[v][0]}${D.visits[v][0]>=6&&D.visits[v][0]<18?' · pass '+(D.visits[v][1]+1):''}${D.swa[D.visits[v][0]]?'':' · G'}`;row=el('div',{class:'vrow'},`<span>${lab}</span><div class="cells"></div>`);m.appendChild(row)}
+ const b=el('button',{class:'cell '+(o[3]?'nb':'sync'),'aria-label':`Instruction ${i}: ${o[0]}`,title:`${i}: ${o[0]}`,tabindex:i?-1:0});b.style.background=C(CLS[o[0]]);b.onclick=()=>show(i);row.lastChild.appendChild(b);cells.push(b)})}
+function why(i){const [op,,, nb]=D.prog[i];if(nb)return op==='att1p'?'None. The next instruction (attp1) and this one never both do work.':'None. The next GEMV writes different rows and does not read this output.';
+ if(op==='loop')return'Yes. Keeps rounds from overlapping.';const nx=D.prog[i+1];return`Yes. ${nx?'The next instruction':'Later work'} may read what this one wrote on other threadgroups.`}
+function show(i,focus){cells[sel].classList.remove('sel');cells[sel].tabIndex=-1;sel=i;cells[i].classList.add('sel');cells[i].tabIndex=0;if(focus)cells[i].focus();
+ const [op,n,k]=D.prog[i];const [on,txt]=occupancy(i);const set=new Set(on);const I=INFO[op];const col=C(CLS[op]);
+ let grid='';for(let s=0;s<320;s++)grid+=`<div${set.has(s)?` style="background:${col}"`:''}></div>`;
+ $('#detail').innerHTML=`<h3 style="margin:0"><span class="dot" style="background:${col}"></span>${op}${op==='gemv'?` ${n} × ${k}`:''}</h3><p style="margin:4px 0;font-size:12px" class="no">instruction ${i} of ${D.prog.length}</p><p style="font-size:13.5px;margin:6px 0">${I[0]}</p><div id="occ" role="img" aria-label="${txt}">${grid}</div><p style="font-size:12px;margin:0" class="no">columns: 20 threadgroups · rows: 16 SIMD-groups</p><dl><dt>Who works</dt><dd>${txt}</dd><dt>Reads</dt><dd>${I[1]}</dd><dt>Writes</dt><dd>${I[2]}</dd><dt>Barrier after?</dt><dd>${why(i)}</dd></dl>`}
+function setLong(v){long=v;$('#long').setAttribute('aria-pressed',v);$('#short').setAttribute('aria-pressed',!v);let one=0,none=0;D.prog.forEach((o,i)=>{const n=occupancy(i)[0].length;cells[i].classList.toggle('idle',n===0);if(!n)none++;else if(n<=16)one++});
+ const nb=D.prog.filter(o=>!o[3]).length;$('#stats').innerHTML=`At this context: <b>${D.prog.length}</b> instructions and <b>${nb}</b> grid barriers. <b>${one}</b> instructions give work to at most one threadgroup, and <b>${none}</b> give work to nobody (faded squares).`;show(sel)}
+$('#long').onclick=()=>setLong(true);$('#short').onclick=()=>setLong(false);
+$('#prev').onclick=()=>show((sel+D.prog.length-1)%D.prog.length);$('#next').onclick=()=>show((sel+1)%D.prog.length);
+$('#map').addEventListener('keydown',e=>{const d={ArrowRight:1,ArrowLeft:-1}[e.key];if(d){e.preventDefault();show(Math.min(D.prog.length-1,Math.max(0,sel+d)),true)}});
+{const st=D.prog.map((o,i)=>o[0]==='attn_in'?i:-1).filter(i=>i>=0);sel=st[0]+1;setLong(true);show(st[0]+1);
+/* dependency table */
+const rows=[['attn_in','hid, blocks, bank','ai, gin',1],['gemv gate-down','gin','dn',1],['gate_up','dn, ai, bank','og',1],['rms_ln','og','s3',1],['gemv q','s3[0]','projv: q rows',0],['gemv k','s3[1]','projv: k rows',0],['gemv v','s3[2]','projv: v rows',1],['qkv','projv, conv state','q, r, KV',1],['att1p','q, KV','yat (short ctx)',0],['attp1','q, KV','po, pm, pl (long ctx)',1],['attp2','po, pm, pl, projv','yat (long ctx)',1],['gemv o_proj','yat','oprojv',1],['post','oprojv, hid, bank','res, h, gin2',1],['gemv gate-down','gin2','dn2',1],['gate_up','dn2, h, bank','o2',1],['rms_ln','o2','h2',1],['router','h2','rlog',1],['routing','rlog','idx, wts',1],['plan','idx','plan',1],['moe_up','plan, h2','act',1],['moe_down_a','plan, act','ys',1],['moe_down_b','ys, wts, res','next hid',1]];
+$('#dep').innerHTML='<tr><th>Instruction</th><th>Reads</th><th>Writes</th><th>Barrier after</th></tr>'+rows.map(r=>`<tr><td><span class="dot" style="background:${C(CLS[r[0].split(' ')[0]])}"></span>${r[0]}</td><td><code>${r[1]}</code></td><td><code>${r[2]}</code></td><td>${r[3]?'<span class="yes">barrier</span>':'<span class="no">skipped</span>'}</td></tr>`).join('')}
+
+/* barrier simulation */
+const work=[22,40,31,55,28,47],G=6,work2=[30,18,36,22,40,26];let stuck=false,timer=null;
+function sim(){const t=+$('#t').value,s=$('#sim');s.innerHTML='';const X=v=>70+v*8,a1=work,rel1=Math.max(...a1)+2,a2=work2.map(w=>rel1+w),rel2=Math.max(...a2)+2;const abortAt=80;
+ let count=0;const state=[];
+ for(let g=0;g<G;g++){const y=14+g*32;svg(s,'text',{x:0,y:y+15},'TG '+g);svg(s,'rect',{x:X(0),y,width:800,height:22,rx:2,style:`fill:${C('off')};opacity:.5`});
+  const seg=(a,b,c,o=1)=>{b=Math.min(b,t);if(b>a)svg(s,'rect',{x:X(a),y,width:(b-a)*8,height:22,style:`fill:${C(c)};opacity:${o}`})};
+  if(stuck){if(g===4){state.push('absent')}else{seg(0,a1[g],'stream');seg(a1[g],abortAt,'bar',.65);seg(abortAt,abortAt+3,'bad');if(t>=a1[g])count++;state.push(t<a1[g]?'work':t<abortAt?'spin':'gone')}}
+  else{seg(0,a1[g],'stream');seg(a1[g],rel1,'bar',.65);seg(rel1,a2[g],'moe');seg(a2[g],rel2,'bar',.65);seg(rel2,100,'row');if(t>=a1[g])count++;if(t>=a2[g])count++;state.push(t<a1[g]?'work':t<rel1?'spin':t<a2[g]?'work':t<rel2?'spin':'work')}}
+ svg(s,'rect',{x:X(t)-1,y:8,width:2,height:200,style:`fill:${C('ink')}`});
+ const target=!stuck&&t>=rel1?2*G:G;
+ svg(s,'text',{x:70,y:228},`counter = ${count}    waiting for ${target}${stuck&&t>=abortAt?'    abort_flag = 1':''}`);
+ const spin=state.filter(x=>x==='spin').length;
+ $('#simtext').innerHTML=stuck?(t<abortAt?`TG 4 never runs, so the count stops at 5 of 6. ${spin} threadgroups are spinning. Without a limit this lasts forever.`:'A spinner hit its limit (about 1 s in the real kernel), set the abort flag, and every threadgroup returned. The host sees the flag and discards the results.'):
+  `Shown with 6 threadgroups; the real grid has 20. Blue, orange, teal: three successive ops. Amber: waiting. ${spin?spin+' waiting now.':'Everyone is working.'} Each barrier costs at least as long as the slowest threadgroup takes.`}
+$('#t').oninput=sim;$('#stuck').onclick=e=>{stuck=!stuck;e.target.setAttribute('aria-pressed',stuck);$('#t').value=stuck?60:38;sim()};
+$('#play').onclick=()=>{if(timer){clearInterval(timer);timer=null;$('#play').textContent='Play';return}if(+$('#t').value>=100||$('#t').value==38||$('#t').value==60)$('#t').value=0;$('#play').textContent='Pause';timer=setInterval(()=>{$('#t').value=+$('#t').value+1;sim();if(+$('#t').value>=100){clearInterval(timer);timer=null;$('#play').textContent='Play'}},70)};sim();
+
+/* loop diagram */
+(()=>{const s=$('#loopsvg');let x=2;for(const [n,sub,w,c] of [['forward','795 instructions','230','stream'],['accept','emit token','130','ctl'],['commit','conv states','130','ctl'],['advance','position += 1+a','140','ctl'],['loop','more rounds?','130','bar']]){svg(s,'rect',{x,y:20,width:+w,height:56,rx:4,style:`fill:none;stroke:${C(c)};stroke-width:2`});svg(s,'text',{x:x+w/2,y:44,'text-anchor':'middle',style:'font-weight:500'},n);svg(s,'text',{x:x+w/2,y:62,'text-anchor':'middle',class:'m'},n==='forward'?`${D.prog.length-4} instructions`:sub);x+=+w;if(n!=='loop'){svg(s,'path',{d:`M${x+3} 48h18l-5-4m5 4l-5 4`,style:`fill:none;stroke:${C('mut')};stroke-width:1.5`});x+=26}}
+svg(s,'path',{d:`M${x-65} 76v34H117V82l-5 7m5-7l5 7`,style:`fill:none;stroke:${C('bar')};stroke-width:2`});svg(s,'text',{x:(x+52)/2,y:130,'text-anchor':'middle',class:'m'},'pc = 0 · same program, new state words')})();
+
+const chal=(id,list)=>{for(const [h,p,a] of list)$(id).appendChild(el('div',{class:'chal'},`<h3>${h}</h3><p><b>Problem</b>${p}</p><p><b>What the code does</b>${a}</p>`))};
+chal('#gpuc',[
+['No guaranteed forward progress','Metal has no cooperative launch. Nothing promises that all threadgroups are resident, and a spin barrier deadlocks if one is not.','Asserts <code>G × TPG ≤ 10,240</code> (1,024 threads per core). Probes found about 2,048 per core could still be resident but streamed slower (about 70 GB/s); beyond that the grid deadlocked. The limit is expected to be lower for register-heavy kernels.'],
+['A hung grid outlives your process','Killing Python did not stop the spinning GPU work. The GPU stayed at 100% and everything else ran about 30× slower until it finished or the machine rebooted.','Every spin is bounded, and a shared abort word makes all threadgroups leave together. <code>bench/mk_abort_check.py</code> forces the path; <code>bench/gpu_health.py</code> checks for a wedged GPU before benchmarks.'],
+['One register allocation for everything','The compiler sizes registers for the worst path in the kernel. That lowers occupancy for every op, including the bandwidth-critical GEMVs.','Each program is compiled as its own kernel, with only its own op variants. Wide row-count templates are instantiated only up to the block size (at most 4).'],
+['One grid shape for every op','A GEMV wants many threads to keep memory busy. A norm wants one small group. Routing wants 32 threads.','20 × 512 was chosen for the expert GEMVs (83 → 115 GB/s with higher occupancy). Large dense GEMVs then use only half the SIMD-groups. Everything else subsets the grid.'],
+['Waiting is active','A thread at a grid barrier stays on the core and polls. The barrier finishes only when the slowest threadgroup does, and idle ones cannot be given other work.','Work is split statically and evenly, barriers are skipped where safe, and the spin only checks the abort word every 256 polls. The cost of spinning on bandwidth and power has not been measured here.'],
+['Threadgroup memory is one fixed block','Different ops need different scratch layouts, but the kernel reserves threadgroup memory once.','31,744 bytes, reused by every op through pointer casts, with a threadgroup barrier between virtual-threadgroup iterations.']]);
+chal('#progc',[
+['Kernels must become functions','The fused path\'s ops were standalone kernels with their own thread attributes, threadgroup arrays and early <code>return</code>s. MSL only allows threadgroup variables to be declared in kernel scope.','<code>_fn</code> wraps each body in an inline function, passes the position builtins as parameters, and turns local threadgroup arrays into casts of one <code>tgmem</code> pointer. A <code>return</code> now skips the op and still reaches the barrier.'],
+['Divergence is deadlock','If one threadgroup executes a different number of grid barriers, the others wait for it until the timeout.','Barrier flags and loop decisions come only from the shared program and from memory written before the previous barrier. Work may differ per threadgroup; the barrier sequence may not.'],
+['You are the dependency tracker','A missing barrier is a data race with no error. Conditional ops and reused scratch buffers hide hazards.','Barriers default to on. Only 64 of 802 are removed, in two patterns that are easy to argue about.'],
+['Numerics must not drift','Custom Metal kernels build with fast math, and moving a rounding point changes results.','Kernel bodies are reused from the fused path, rounding to bf16 where it did, with <code>metal::precise</code> transcendentals. Some are patched by string replacement, guarded with asserts.'],
+['You cannot look inside a run','There is no intermediate <code>eval</code>, and no per-kernel timing in a GPU trace.','Each visit leaves its hidden state in <code>hid</code> for comparison with the fused path. For timing, turn one op class into unknown opcodes (barriers kept) and measure the difference. The savings overlap, so they don\'t sum to the total.'],
+['State and shapes are frozen at launch','Nothing can be allocated or resized mid-run, and caches have a layout the kernel must own.','Preallocate for <code>max_new</code> tokens, convert the MLX caches once, and keep every changing quantity in memory words.']]);
+</script>

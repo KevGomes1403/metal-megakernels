@@ -1,0 +1,38 @@
+[
+ {
+  "domain": "gsm8k",
+  "ctx": 98,
+  "mk_tokens": 130,
+  "mk_rounds": 46,
+  "mk_AL": 2.8260869565217392,
+  "mk_ms_round": 88.5824311521308,
+  "mk_tok_s": 31.903470245338365,
+  "draft_match": true,
+  "hidden_rel": 0.008230452425777912,
+  "base_rel": 0.008547008968889713,
+  "mlx_rounds": 45,
+  "mlx_AL": 2.888888888888889,
+  "mlx_ms_round": 94.97591388887182,
+  "mlx_tok_s": 30.417068608248215,
+  "tokens_agree_prefix": 130,
+  "rounds_identical_prefix": 20
+ },
+ {
+  "domain": "humaneval",
+  "ctx": 167,
+  "mk_tokens": 129,
+  "mk_rounds": 43,
+  "mk_AL": 3.0,
+  "mk_ms_round": 87.87247674423946,
+  "mk_tok_s": 34.140382872463725,
+  "draft_match": true,
+  "hidden_rel": 0.01171875,
+  "base_rel": 0.008547008968889713,
+  "mlx_rounds": 45,
+  "mlx_AL": 2.8666666666666667,
+  "mlx_ms_round": 95.24164166666904,
+  "mlx_tok_s": 30.0988791929853,
+  "tokens_agree_prefix": 129,
+  "rounds_identical_prefix": 1
+ }
+]
