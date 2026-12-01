@@ -1,0 +1,11 @@
+[
+ {
+  "policy": "resident",
+  "experts_gb": 15.67,
+  "prefill_chunk_s": 25.822,
+  "ms_tok": 1681.02,
+  "active_GB": 19.87,
+  "same_tokens_as_resident": true,
+  "prefill_maxdiff": 0.0
+ }
+]

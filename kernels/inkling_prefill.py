@@ -44,6 +44,7 @@ def _tg(L):
 MIN_L = 1
 KV_FAKEQ = None        # quality study only: callable applied to K and V before the cache
 KV_FAKEQ_SWA = False   # also for sliding-window layers (else global layers only)
+ASYNC_EACH_LAYER = False   # set by kernels/inkling_offload.ExpertCache.install
 ABLATE = set()   # profiling only: parts of fast_layer to skip (see bench)
 NAX_MIN_L = 256
 DECODE_MOE_MAX_L = 16
@@ -806,6 +807,9 @@ def fast_layer(self, hidden_states, block_states, cache, messages):
     idx, wts = expert_routing(logits, mlp.gate.e_score_correction_bias, top_k=mlp.gate.top_k, multiplier=1.0,
                               score_eps=Lm._ROUTER_SCORE_EPS, route_scale=mlp.gate.routed_scaling_factor)
     ex = mlp.experts
+    ofl = getattr(self, "_ofl", None)
+    if ofl is not None:   # SSD offload (kernels/inkling_offload.py): pool experts, slot ids
+        ex, idx = ofl[0].experts(ofl[1], idx)
     if L <= DECODE_MOE_MAX_L and ex.gate_up_proj.mode == "nvfp4" and "experts" not in ABLATE:
         if L == 1:
             out, mo, nsm = moe_decode(h2, idx, wts.astype(mx.float32), ex, res, st[3], p.wpm,
@@ -856,7 +860,10 @@ def _call(self, hidden_states, block_states, *, cache=None, conv_mask=None, mess
           and type(cache[0]) in (KVCache, RotatingKVCache, Q8KVCache))
     if not ok:
         return _orig_call(self, hidden_states, block_states, cache=cache, conv_mask=conv_mask, messages=messages)
-    return fast_layer(self, hidden_states, block_states, cache, messages)
+    out = fast_layer(self, hidden_states, block_states, cache, messages)
+    if ASYNC_EACH_LAYER:   # keep the GPU busy while Python builds the next layer (offload syncs)
+        mx.async_eval(out[0])
+    return out
 
 
 def patch(model):
