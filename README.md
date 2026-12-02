@@ -46,16 +46,16 @@ byte-interval barrier derivation, an arena planner, a software grid barrier, dyn
 tickets, an on-GPU token loop, and profiling hooks (knockout, duplication, tap). Models are
 ports built on it; plan, design and measurements are in `docs/megakernel_compiler_plan.md`.
 
-Batch-1 greedy decode, ms/token, interleaved A/B against stock `mlx_lm` (lower ratio is faster,
-same greedy tokens), base M5:
+Batch-1 greedy decode on a base M5, interleaved A/B against stock `mlx_lm` with the same greedy
+tokens. Speedup = stock ms/token divided by mkc ms/token, so 1.10x means 10% faster than stock:
 
-| Model | ctx 64 | ctx 512 | ctx 2000 | Byte floor |
+| Model | ctx 64 | ctx 512 | ctx 2000 | Byte floor (ms/token) |
 |---|---|---|---|---|
-| Qwen3.5-35B-A3B 4bit (gated DeltaNet hybrid MoE) | 0.921x | 0.919x | 0.937x | 14.0 ms |
-| gpt-oss-20b MXFP4 (sliding/full attention, sinks) | 0.90x | 0.90x | 0.91x | 15.35 ms |
-| Nemotron-3-Nano-30B-A3B (Mamba2 hybrid MoE) | 0.91x | 0.91x | 0.91x | 15.09 ms |
-| GLM-4.7-Flash 4bit (MLA + MoE) | 0.951x | 0.941x | 0.958x | 15.86 ms |
-| Qwen3-0.6B 4bit | 1.045x | 1.012x | | not a target (tiny model, slightly slower than stock) |
+| Qwen3.5-35B-A3B 4bit (gated DeltaNet hybrid MoE) | 1.09x | 1.09x | 1.07x | 14.0 |
+| gpt-oss-20b MXFP4 (sliding/full attention, sinks) | 1.11x | 1.11x | 1.10x | 15.35 |
+| Nemotron-3-Nano-30B-A3B (Mamba2 hybrid MoE) | 1.10x | 1.10x | 1.10x | 15.09 |
+| GLM-4.7-Flash 4bit (MLA + MoE) | 1.05x | 1.06x | 1.04x | 15.86 |
+| Qwen3-0.6B 4bit | 0.96x | 0.99x | | not a target (tiny model, slightly slower than stock) |
 
 The byte floor is bytes read per token divided by the measured 127.5 GB/s GPU peak. Stock
 streams at 85-90% of that, mkc at ~95-98% on three of the four. Scope: batch-1 decode only,

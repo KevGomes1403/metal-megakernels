@@ -766,14 +766,14 @@ How it got there (first working version was 1.10x / 1.26x / 1.34x *slower*):
 5. A runtime-selected item decomposition with runtime-indexed `simdgroup_matrix` arrays spilled and slowed the whole program (even ctx 64); two statically unrolled code paths chosen at runtime fixed it.
 
 
-## Summary of ports vs stock mlx_lm (2026-12-02, interleaved A/B, `bench/mkc_vs_stock.py <arch>`; min ms/token)
+## Summary of ports vs stock mlx_lm (2026-12-02, interleaved A/B, mkc ms vs stock ms, speedup = stock/mkc, `bench/mkc_vs_stock.py <arch>`; min ms/token)
 
 | model | ctx 64 | ctx 512 | ctx 2000 | byte floor @127.5 GB/s | token agreement |
 |---|---|---|---|---|---|
-| Qwen3.5-35B-A3B 4bit (GDN hybrid MoE) | 14.67 vs 15.93 (0.921x) | 14.91 vs 16.22 (0.919x) | 15.62 vs 16.67 (0.937x) | 14.0 ms | 32/32 each |
-| gpt-oss-20b MXFP4 (sliding/full + sinks) | 15.5 vs 17.2 (0.90x) | 15.8 vs 17.5 (0.90x) | 16.7 vs 18.3 (0.91x) | 15.35 ms | 24/24 prompts |
-| Nemotron-3-Nano-30B-A3B (Mamba2 hybrid MoE) | 15.1 vs 16.6 (0.91x) | 15.3 vs 16.9 (0.91x) | 15.7 vs 17.3 (0.91x) | 15.09 ms | 24/24 prompts |
-| GLM-4.7-Flash 4bit (MLA + MoE) | 18.2 vs 19.2 (0.951x) | 18.5 vs 19.6 (0.941x) | 20.3 vs 21.2 (0.958x) | 15.86 ms | 32/32 prompts |
+| Qwen3.5-35B-A3B 4bit (GDN hybrid MoE) | 14.67 vs 15.93 (1.09x faster) | 14.91 vs 16.22 (1.09x faster) | 15.62 vs 16.67 (1.07x faster) | 14.0 ms | 32/32 each |
+| gpt-oss-20b MXFP4 (sliding/full + sinks) | 15.5 vs 17.2 (1.11x faster) | 15.8 vs 17.5 (1.11x faster) | 16.7 vs 18.3 (1.10x faster) | 15.35 ms | 24/24 prompts |
+| Nemotron-3-Nano-30B-A3B (Mamba2 hybrid MoE) | 15.1 vs 16.6 (1.10x faster) | 15.3 vs 16.9 (1.10x faster) | 15.7 vs 17.3 (1.10x faster) | 15.09 ms | 24/24 prompts |
+| GLM-4.7-Flash 4bit (MLA + MoE) | 18.2 vs 19.2 (1.05x faster) | 18.5 vs 19.6 (1.06x faster) | 20.3 vs 21.2 (1.04x faster) | 15.86 ms | 32/32 prompts |
 | Qwen3-0.6B | ~parity (not a target) | | | | |
 
 Where the remaining time goes: Nemotron and gpt-oss are within 1.5-3% of the byte floor; Qwen3.5 ~5%; GLM ~15% (47 layers x ~13 barriers, MLA attention ~3-4.5 ms). A barrier itself costs ~0.8 us (all op bodies emptied: 0.31 ms for 373 barriers); the rest of the "barrier overhead" is per-phase ramp-up (first weight loads at DRAM latency) and tail imbalance (~4 us per phase), which only cross-barrier weight prefetch or fewer phases can remove.
