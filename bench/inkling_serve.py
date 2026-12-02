@@ -1,6 +1,6 @@
 """Run mlx_lm's chat CLI or OpenAI-compatible server with the fused Inkling kernels.
 
-Wraps mlx_lm's `load` so every loaded model gets kernels/inkling_prefill.patch() and,
+Wraps mlx_lm's `load` so every loaded model gets kernels/inkling/prefill.patch() and,
 unless --bf16-kv, the int8 global-layer KV cache. The server is forced to serve requests
 one at a time: its batch caches would bypass the single-stream fused path.
 
@@ -15,8 +15,8 @@ Any other flags are passed through to mlx_lm.chat / mlx_lm.server.
 
 import sys
 
-from kernels.inkling_kvq import quantize_global_caches
-from kernels.inkling_prefill import patch
+from kernels.inkling.kvq import quantize_global_caches
+from kernels.inkling.prefill import patch
 
 
 def _wrap_load(load, kv8):

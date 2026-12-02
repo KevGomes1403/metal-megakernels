@@ -2,7 +2,7 @@
 
 2026-11-29. Qwen3-30B-A3B 4-bit, MLX v0.32.5, Apple M5.
 
-- Kernel: `kernels/moe_midfill.py` (`moe(sw, x, inds, scores)`), with tuned knobs in `kernels/moe_midfill_tuned.json`.
+- Kernel: `kernels/moe/midfill.py` (`moe(sw, x, inds, scores)`), with tuned knobs in `kernels/moe/midfill_tuned.json`.
 - Raw data:
   - `results/moe_kernel_v1.json` (harness)
   - `results/moe_tune_P8192.json` (knob sweep)
@@ -154,7 +154,7 @@ Bound check: real useful FLOPs × 1.40 padding at 10.6 TFLOPS comes to ~123 ms, 
 
 ## Tried and rejected for S ≥ 64
 
-- **Shared dequantized B tile in threadgroup memory** (`kernels/moe_staged.py`): 5–10% slower on real routing and ~30% slower compute-bound.
+- **Shared dequantized B tile in threadgroup memory** (`kernels/moe/staged.py`): 5–10% slower on real routing and ~30% slower compute-bound.
 - **MC=3, or MC=4 with single-step loads:** no gain or spills. kb=2 matters more.
 - **Scalar-ALU path for chunks with ≤4 rows:** would cut padded MMA work by 11% (S=256) to 18% (S=128), but the kernel is ALU-issue-bound, which is exactly what that path consumes. Not built.
 - **int8 B operand:** bf16 × int8 → f32 MMA runs at the same rate as half and is exact. It would replace ~2.5 ALU ops per weight with ~0.25, plus a per-64-k-group accumulator rescale. It needs a different K layout, because today one MMA mixes the two groups of a 128-k step. This is the most promising next lever: a deeper rewrite with an estimated 10–20% at S ≥ 128.

@@ -1,4 +1,4 @@
-"""End-to-end check of kernels.moe_midfill inside the real model forward.
+"""End-to-end check of kernels.moe.midfill inside the real model forward.
 
 Patches Qwen3MoeSparseMoeBlock so the routed experts run through the custom
 kernels (the router is unchanged), then for each (P, S):
@@ -19,7 +19,7 @@ import mlx_lm.models.qwen3_moe as Q
 from mlx_lm import load
 from mlx_lm.models.cache import make_prompt_cache, trim_prompt_cache
 
-import kernels.moe_midfill as K
+import kernels.moe.midfill as K
 
 from .common import save
 from .e2e_mlx import corpus_tokens

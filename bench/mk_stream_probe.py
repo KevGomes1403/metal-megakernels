@@ -16,8 +16,8 @@ import mlx.core as mx
 import numpy as np
 from mlx_lm import load
 
-from kernels import inkling_prefill as F
-from kernels.inkling_mk import Program, Ptrs, f2u, megakernel
+from kernels.inkling import prefill as F
+from kernels.megakernel.mk import Program, Ptrs, f2u, megakernel
 
 from .inkling_prefill_profile import MODEL
 

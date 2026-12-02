@@ -246,13 +246,13 @@ def prefill(model, drafter, prompt, cache, chunk=2048):
     return mx.argmax(logits[-1:], axis=-1).astype(mx.int32)
 
 
-KV8 = False   # int8 global-layer KV cache (kernels/inkling_kvq.py; needs the fused path)
+KV8 = False   # int8 global-layer KV cache (kernels/inkling/kvq.py; needs the fused path)
 
 
 def _new_cache(model):
     cache = model.make_cache()
     if KV8:
-        from kernels.inkling_kvq import quantize_global_caches
+        from kernels.inkling.kvq import quantize_global_caches
         quantize_global_caches(cache)
     return cache
 

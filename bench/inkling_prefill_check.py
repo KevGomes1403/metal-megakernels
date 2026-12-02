@@ -1,4 +1,4 @@
-"""Correctness gate and timing for kernels/inkling_prefill.py (fused Inkling prefill).
+"""Correctness gate and timing for kernels/inkling/prefill.py (fused Inkling prefill).
 
 Gate: prefill N tokens of real text, compare final hidden states and next-token
 logits (every 4th position) against stock MLX. The bar is stock-vs-stock noise:
@@ -18,7 +18,7 @@ import mlx.core as mx
 from mlx_lm import load
 from mlx_lm.models.cache import make_prompt_cache
 
-from kernels import inkling_prefill as F
+from kernels.inkling import prefill as F
 
 from .inkling_prefill_profile import MODEL, ROOT, corpus
 

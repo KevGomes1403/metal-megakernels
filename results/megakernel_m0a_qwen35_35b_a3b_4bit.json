@@ -1,0 +1,199 @@
+{
+  "env": {
+    "hw_model": "Mac17,2",
+    "chip": "Apple M5",
+    "macos": "26.6.2",
+    "mlx": "0.32.5",
+    "device": {
+      "device_name": "Apple M5",
+      "max_recommended_working_set_size": 26800603136,
+      "memory_size": 34359738368,
+      "architecture": "applegpu_g17g",
+      "max_buffer_length": 20100448256,
+      "resource_limit": 499000
+    },
+    "power": "Now drawing from 'Battery Power'",
+    "lowpowermode": "lowpowermode         0",
+    "time": "2026-12-02T09:39:12"
+  },
+  "model": "qwen35_35b_a3b_4bit",
+  "weight_bytes": 1659035776.0,
+  "weight_cats": {
+    "experts": 18119393280,
+    "dense": 1092804736,
+    "head": 0
+  },
+  "bw": 128000000000.0,
+  "depths": {
+    "64": {
+      "state_bytes_rw": 128778240,
+      "kv_bytes_per_token": 20480.0,
+      "floor_ms": 13.977537,
+      "pipelined": [
+        {
+          "median_ms": 16.30612500002826,
+          "min_ms": 16.00141699964297,
+          "p90_ms": 16.78020800000013
+        },
+        {
+          "median_ms": 16.498499999670457,
+          "min_ms": 16.255250000085653,
+          "p90_ms": 17.022500000166474
+        },
+        {
+          "median_ms": 16.832124999837106,
+          "min_ms": 16.398874999595137,
+          "p90_ms": 17.151166000076046
+        }
+      ],
+      "sync": [
+        {
+          "median_ms": 17.82339599981242,
+          "min_ms": 17.66387499992561,
+          "p90_ms": 18.320542000310525
+        },
+        {
+          "median_ms": 18.411208000088664,
+          "min_ms": 17.38208400001895,
+          "p90_ms": 19.217540999761695
+        },
+        {
+          "median_ms": 18.332020499883583,
+          "min_ms": 17.861625000023196,
+          "p90_ms": 18.896000000040658
+        }
+      ],
+      "best": {
+        "pipe_median_ms": 16.30612500002826,
+        "sync_median_ms": 17.82339599981242,
+        "pipe_over_floor": 1.1665950159908902,
+        "sync_over_floor": 1.27514568552474
+      }
+    },
+    "512": {
+      "state_bytes_rw": 128778240,
+      "kv_bytes_per_token": 20480.0,
+      "floor_ms": 14.049216999999999,
+      "pipelined": [
+        {
+          "median_ms": 16.48754200004987,
+          "min_ms": 16.376124999624153,
+          "p90_ms": 16.725250000035885
+        },
+        {
+          "median_ms": 17.529458999888448,
+          "min_ms": 16.15595899966138,
+          "p90_ms": 18.77120900007867
+        },
+        {
+          "median_ms": 17.145625000011933,
+          "min_ms": 16.51075000017954,
+          "p90_ms": 17.70804199986742
+        }
+      ],
+      "sync": [
+        {
+          "median_ms": 17.531604000168954,
+          "min_ms": 17.37912500038874,
+          "p90_ms": 17.706458999782626
+        },
+        {
+          "median_ms": 18.975978999833387,
+          "min_ms": 18.110541000169178,
+          "p90_ms": 20.03724999985934
+        },
+        {
+          "median_ms": 18.40954149975005,
+          "min_ms": 17.99795900024037,
+          "p90_ms": 19.093499999598862
+        }
+      ],
+      "best": {
+        "pipe_median_ms": 16.48754200004987,
+        "sync_median_ms": 17.531604000168954,
+        "pipe_over_floor": 1.1735559355407403,
+        "sync_over_floor": 1.2478705397011773
+      }
+    },
+    "2048": {
+      "state_bytes_rw": 128778240,
+      "kv_bytes_per_token": 20480.0,
+      "floor_ms": 14.294977000000001,
+      "pipelined": [
+        {
+          "median_ms": 16.661291999753303,
+          "min_ms": 16.540958000405226,
+          "p90_ms": 16.806750000341708
+        },
+        {
+          "median_ms": 17.156541999611363,
+          "min_ms": 16.916042000048037,
+          "p90_ms": 17.480333000094106
+        },
+        {
+          "median_ms": 18.395041000076162,
+          "min_ms": 17.086458999983734,
+          "p90_ms": 19.746666000173718
+        }
+      ],
+      "sync": [
+        {
+          "median_ms": 18.346145500117927,
+          "min_ms": 18.159499999910622,
+          "p90_ms": 18.993457999840757
+        },
+        {
+          "median_ms": 18.836583000165774,
+          "min_ms": 18.423166000047786,
+          "p90_ms": 19.368042000223795
+        },
+        {
+          "median_ms": 18.54568750013641,
+          "min_ms": 18.264000000272063,
+          "p90_ms": 19.287666999844078
+        }
+      ],
+      "best": {
+        "pipe_median_ms": 16.661291999753303,
+        "sync_median_ms": 18.346145500117927,
+        "pipe_over_floor": 1.1655347189263265,
+        "sync_over_floor": 1.2833980425514449
+      }
+    }
+  },
+  "primitives": 1766,
+  "primitive_kinds": {
+    "Gather": 3,
+    "Squeeze": 83,
+    "Quantize": 1,
+    "RMSNorm": 191,
+    "QuantizedMatmul": 391,
+    "Reshape": 320,
+    "Concatenate": 30,
+    "Convolution": 30,
+    "CompiledSigmoidBroadcastBroadcastMultiply": 30,
+    "Split": 40,
+    "Broadcast": 260,
+    "Multiply": 150,
+    "CompiledExpNegativeBroadcastBroadcastAddBroadcastBroadcastLogAddExpAsTypeBroadcastBroadcastMultiplyExp": 30,
+    "Sigmoid": 80,
+    "CustomKernel": 30,
+    "CompiledAsTypeSigmoidBroadcastBroadcastMultiplyAsTypeBroadcastBroadcastMultiplyAsType": 30,
+    "Add": 120,
+    "ExpandDims": 80,
+    "Arange": 120,
+    "Softmax": 40,
+    "ArgPartition": 40,
+    "Slice": 60,
+    "StopGradient": 80,
+    "GatherQMM": 120,
+    "CompiledSigmoidBroadcastBroadcastMultiplyBroadcastBroadcastMultiply": 80,
+    "GatherAxis": 40,
+    "Sum": 80,
+    "Divide": 40,
+    "Transpose": 40,
+    "RoPE": 20,
+    "SliceUpdate": 20,
+    "ScaledDotProductAttention": 10
+  }
+}

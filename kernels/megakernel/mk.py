@@ -7,7 +7,7 @@ Buffers are reached through a table of GPU addresses (uint64), so the program ca
 any MLX array without binding it; this needs mx.set_wired_limit() to cover them.
 
 Instruction: 32 x uint32 = [op, n, k, flags, w0..w27]. Built-in ops read w0..w5 as pointer-table
-indices and w6..w11 as args; model ops (kernels/inkling_mk_model.py) define their own words.
+indices and w6..w11 as args; model ops (kernels/megakernel/model.py) define their own words.
 flags bit 0: no barrier after this instruction (the next one does not depend on it).
 flags bits 8..15: threadgroup rotation: virtual threadgroup v of the op runs on threadgroup
 (v + rot) % G, so independent single-threadgroup ops can run on different cores.
@@ -18,7 +18,7 @@ exit: w2 = 1 + table index of an int array, w3 = word index, w4 = limit (stop wh
 import mlx.core as mx
 import numpy as np
 
-from .inkling_decode_moe import HEADER as MOE_HEADER
+from ..inkling.decode_moe import HEADER as MOE_HEADER
 
 NOBAR = 1
 OP = {"end": 0, "gemv_bf16": 1, "gemv_f32": 2, "moe_up_nvfp4": 3, "moe_down_nvfp4": 4, "loop": 15}
@@ -256,7 +256,7 @@ _kernels = {}
 
 def megakernel(prog, table, G=10, TPG=512, _test_unreachable=False, ext=None, tgmem=16):
     """Run one program. Returns the sync words; out[1] != 0 means the grid aborted (results invalid).
-    ext: (name, header, cases) model ops (kernels/inkling_mk_model.py). tgmem: threadgroup scratch bytes."""
+    ext: (name, header, cases) model ops (kernels/megakernel/model.py). tgmem: threadgroup scratch bytes."""
     assert G * TPG <= 10 * 1024, "keep <= 1024 threads per GPU core: larger grids may not be co-resident"
     key = (G, TPG, ext[0] if ext else None)   # _test_unreachable: barrier targets can never be met (tests the abort path)
     if key not in _kernels:

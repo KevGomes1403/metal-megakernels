@@ -18,7 +18,7 @@ and 0 otherwise, as in mlx_lm's _key_positions.
 
 import mlx.core as mx
 
-# K/V access: bf16 cache, or int8 + fp32 scale per (head, token) (kernels/inkling_kvq.py),
+# K/V access: bf16 cache, or int8 + fp32 scale per (head, token) (kernels/inkling/kvq.py),
 # dequantized to bf16 as the quality study did.
 _KV_BF16 = """
 #define KV_SETUP const device T* kh = k + kvh * k_strides[1]; const device T* vh = v + kvh * v_strides[1];

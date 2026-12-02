@@ -2,7 +2,7 @@
 
 Same passkey setup as bench/inkling_128k.py (real llama.cpp source, passkey ~2K tokens in,
 recall prompt at the end), int8 global KV cache, fused kernels, and
-kernels/inkling_offload.py with the looped core resident and the prelude/coda experts
+kernels/inkling/offload.py with the looped core resident and the prelude/coda experts
 streamed from SSD through a fixed RAM pool. Offload is bit-exact (bench/inkling_offload_decode.py),
 so the run shows what fits, how fast, and that recall survives.
 
@@ -18,9 +18,9 @@ from mlx_lm import load
 from mlx_lm.generate import generate_step
 from mlx_lm.models.cache import make_prompt_cache
 
-from kernels import inkling_prefill as F
-from kernels.inkling_kvq import quantize_global_caches
-from kernels.inkling_offload import ExpertCache
+from kernels.inkling import prefill as F
+from kernels.inkling.kvq import quantize_global_caches
+from kernels.inkling.offload import ExpertCache
 
 from .inkling_128k import PASSKEY, build
 from .inkling_kvq_check import cache_bytes

@@ -9,14 +9,14 @@ ops in one kernel, and merges projections that share an input into one GEMM:
   [gates]    message gates: batched down GEMM, batched fp32 up GEMM, gate_out kernel
   GEMM       q|r|gate|sink (+k|v when they share the input), k (+dyn conv w), v
   qkv_post   k/v short convs, q/k/r L2 clips, v RMS, log-scaling tau (global)
-  attention  L >= 256: NAX flash attention (kernels/inkling_attention.py), bias from r in-kernel;
-             L == 1: split-K decode kernel with the output gate (kernels/inkling_decode_attn.py)
+  attention  L >= 256: NAX flash attention (kernels/inkling/attention.py), bias from r in-kernel;
+             L == 1: split-K decode kernel with the output gate (kernels/inkling/decode_attn.py)
   o_proj     sigmoid gate fused into its input
   post_attn  post-attention conv, residual, rms, depth attention, post-attn norm
   MoE        L <= 16 (NVFP4): moe_up (GEMV + SwiGLU), moe_down (GEMV + combine + conv + residual);
              else router, sort, gather_qmm x2 (stock), combine kernel, layer_out (conv + residual)
 
-    from kernels.inkling_prefill import patch; patch(model)
+    from kernels.inkling.prefill import patch; patch(model)
 """
 
 from types import SimpleNamespace
@@ -28,11 +28,11 @@ from mlx_lm.kernels.expert_routing import expert_routing
 from mlx_lm.models.cache import KVCache, RotatingKVCache
 from mlx_lm.models.inkling2 import layers as Lm
 
-from .inkling_attention import pad_rel_proj, relative_attention_nax
-from .inkling_decode_attn import MAXS as DEC_1P_MAXS, decode_attention, decode_attention_1p
-from .inkling_decode_moe import moe_decode, moe_small
-from .inkling_kvq import Q8KVCache
-from .inkling_moe_prefill import gate_up_swiglu
+from .attention import pad_rel_proj, relative_attention_nax
+from .decode_attn import MAXS as DEC_1P_MAXS, decode_attention, decode_attention_1p
+from .decode_moe import moe_decode, moe_small
+from .kvq import Q8KVCache
+from .moe_prefill import gate_up_swiglu
 
 TG = 256
 
@@ -44,11 +44,11 @@ def _tg(L):
 MIN_L = 1
 KV_FAKEQ = None        # quality study only: callable applied to K and V before the cache
 KV_FAKEQ_SWA = False   # also for sliding-window layers (else global layers only)
-ASYNC_EACH_LAYER = False   # set by kernels/inkling_offload.ExpertCache.install
+ASYNC_EACH_LAYER = False   # set by kernels/inkling/offload.ExpertCache.install
 ABLATE = set()   # profiling only: parts of fast_layer to skip (see bench)
 NAX_MIN_L = 256
 DECODE_MOE_MAX_L = 16
-SMALL_L = 8   # decode-shaped message path (gate_small, depth_attn)   # GEMV MoE kernels (kernels/inkling_decode_moe.py) up to this many tokens  # below this the stock kernel's smaller query blocks win
+SMALL_L = 8   # decode-shaped message path (gate_small, depth_attn)   # GEMV MoE kernels (kernels/inkling/decode_moe.py) up to this many tokens  # below this the stock kernel's smaller query blocks win
 EPS = 1e-6
 
 HEADER = """
@@ -758,7 +758,7 @@ def fast_layer(self, hidden_states, block_states, cache, messages):
     keys, values = kv_cache.update_and_fetch(k[None].transpose(0, 2, 1, 3), v[None].transpose(0, 2, 1, 3))
     sinks = pq[None, :, osk:osk + 24]
     qt = q[None].transpose(0, 2, 1, 3)
-    q8 = isinstance(keys, tuple)          # Q8KVCache (kernels/inkling_kvq.py): ((kq, ks), (vq, vs))
+    q8 = isinstance(keys, tuple)          # Q8KVCache (kernels/inkling/kvq.py): ((kq, ks), (vq, vs))
     S_kv = (keys[0] if q8 else keys).shape[2]
     if L == 1 and "attn" not in ABLATE and "dec_attn" not in ABLATE:
         rot = kv_cache._idx if isinstance(kv_cache, RotatingKVCache) else 0
@@ -808,7 +808,7 @@ def fast_layer(self, hidden_states, block_states, cache, messages):
                               score_eps=Lm._ROUTER_SCORE_EPS, route_scale=mlp.gate.routed_scaling_factor)
     ex = mlp.experts
     ofl = getattr(self, "_ofl", None)
-    if ofl is not None:   # SSD offload (kernels/inkling_offload.py): pool experts, slot ids
+    if ofl is not None:   # SSD offload (kernels/inkling/offload.py): pool experts, slot ids
         ex, idx = ofl[0].experts(ofl[1], idx)
     if L <= DECODE_MOE_MAX_L and ex.gate_up_proj.mode == "nvfp4" and "experts" not in ABLATE:
         if L == 1:

@@ -1,6 +1,6 @@
 """How fast can the MoE kernels' weight-access pattern stream from DRAM, with no math?
 
-Same grid, offsets and per-lane access pattern as kernels.moe_midfill gate_up/down:
+Same grid, offsets and per-lane access pattern as kernels.moe.midfill gate_up/down:
 each simdgroup streams 2 x 16 weight rows (plus scales/biases) of one active expert,
 16 bytes per lane per row per 128-k step. All loaded words are XOR-folded into one
 output per lane so the compiler keeps every load. Variants change the bytes in
@@ -16,7 +16,7 @@ import time
 import mlx.core as mx
 from mlx_lm import load
 
-import kernels.moe_midfill as K
+import kernels.moe.midfill as K
 
 from .model_bytes import MODEL, account
 from .moe_kernel_bench import BW, load_fixture

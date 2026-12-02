@@ -17,9 +17,9 @@ import numpy as np
 from mlx_lm import load
 from mlx_lm.models.cache import make_prompt_cache
 
-from kernels import inkling_prefill as F
-from kernels.inkling_kvq import quantize_global_caches
-from kernels.inkling_mk_model import MKModel
+from kernels.inkling import prefill as F
+from kernels.inkling.kvq import quantize_global_caches
+from kernels.megakernel.model import MKModel
 
 from .dspark_mlx import ConvRecorder, rollback, target_forward
 from .gpu_health import check

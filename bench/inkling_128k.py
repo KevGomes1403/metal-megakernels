@@ -20,8 +20,8 @@ from mlx_lm import load
 from mlx_lm.generate import generate_step
 from mlx_lm.models.cache import make_prompt_cache
 
-from kernels import inkling_prefill as F
-from kernels.inkling_kvq import quantize_global_caches
+from kernels.inkling import prefill as F
+from kernels.inkling.kvq import quantize_global_caches
 
 from .inkling_kvq_check import cache_bytes
 from .inkling_kvquant_quality import logprobs

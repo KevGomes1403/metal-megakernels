@@ -7,7 +7,7 @@ import time
 
 import mlx.core as mx
 
-from kernels.inkling_mk import Program, Ptrs, megakernel
+from kernels.megakernel.mk import Program, Ptrs, megakernel
 
 from .gpu_health import check
 

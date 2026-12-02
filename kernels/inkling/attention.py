@@ -25,7 +25,7 @@ from pathlib import Path
 
 import mlx.core as mx
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]
 MLX_KERNELS = ROOT / "third_party/mlx/mlx/backend/metal/kernels"
 BQ, BK, WM = 64, 32, 4
 

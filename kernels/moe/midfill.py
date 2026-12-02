@@ -19,7 +19,7 @@ group). Dequant is a mask + OR that builds two halfs (1024+q) per op, then
 (v-1024)*s+b in half2; B is a half operand (bf16 x half -> f32). x and act are
 stored pre-permuted in 8-blocks ([0,4,1,5,2,6,3,7]) so the A slots are contiguous.
 
-Knobs (codegen; bench.moe_tune picks them per S -> moe_midfill_tuned.json):
+Knobs (codegen; bench.moe_tune picks them per S -> midfill_tuned.json):
   sched "items": a prepass builds an exact work list of (expert, row block); one
         threadgroup per item x n-tile, so no threadgroup loops over a hot
         expert's blocks (that imbalance cost ~20% at S=256) and none is empty.
@@ -39,7 +39,7 @@ Measured on M5 (see results/moe_kernel_summary.md):
   * MPP-loaded uint4 tensor operands (no ALU dequant, per-group rescale) are
     numerically right but 14-25% slower than this path.
   * Sharing a dequantized B tile through threadgroup memory across simdgroups
-    (kernels/moe_staged.py) is 5-10% slower end to end and 30% slower when
+    (kernels/moe/staged.py) is 5-10% slower end to end and 30% slower when
     compute-bound (barriers, threadgroup traffic, lower occupancy).
   * At S=256 the kernel sits near padding x MMA-rate: 16-row padding is 1.40x
     the useful MMA work with real routing, and the MMA path sustains ~10.6
@@ -413,13 +413,13 @@ _tuned = None
 
 
 def config_for(S):
-    """Knobs for S: the tuned config of the nearest tuned S (moe_midfill_tuned.json,
+    """Knobs for S: the tuned config of the nearest tuned S (midfill_tuned.json,
     written by bench.moe_tune), else DEFAULTS."""
     global _tuned
     if _tuned is None:
         import json
         from pathlib import Path
-        f = Path(__file__).with_name("moe_midfill_tuned.json")
+        f = Path(__file__).with_name("midfill_tuned.json")
         _tuned = {int(k): v for k, v in json.loads(f.read_text()).items()} if f.exists() else {}
     if not _tuned:
         return dict(DEFAULTS)

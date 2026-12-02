@@ -118,7 +118,7 @@ input[type=range]{flex:1;min-width:160px}
 
 <h2 id="isa">3. The interpreter</h2>
 <p>The kernel is a small virtual machine. The host writes a program (an array of instructions) once. Each thread holds its own program counter <code>pc</code>, and all threads run the same sequence.</p>
-<pre><code><span class="c">// kernels/inkling_mk.py, trimmed</span>
+<pre><code><span class="c">// kernels/megakernel/mk.py, trimmed</span>
 uint epoch = 0, loop_i = 0;
 for (uint pc = 0; pc &lt; NINS; pc++) {
     const device uint* in = prog + pc * 32;
@@ -224,7 +224,7 @@ threadgroup_barrier(mem_flags::mem_device);        <span class="c">// 6. release
 <tr><td>Short or long context</td><td>Both attention paths are in the program; each checks the position</td></tr>
 <tr><td>Rejected speculative drafts</td><td>Ops only read the conv states. <code>commit</code> rebuilds them at the accepted prefix. The ring's 16 spare slots stop rejected writes from clobbering live keys.</td></tr>
 </table></div>
-<p>The megakernel copies the KV and conv state out of the MLX caches after prefill and then owns it. <code>max_new</code> is fixed at construction, because nothing can be reallocated while the kernel runs. <code>kernels/inkling_mk_spec.py</code> uses the same machine to run draft, verify, accept and commit rounds with the DSpark drafter, with no CPU in between.</p>
+<p>The megakernel copies the KV and conv state out of the MLX caches after prefill and then owns it. <code>max_new</code> is fixed at construction, because nothing can be reallocated while the kernel runs. <code>kernels/megakernel/spec.py</code> uses the same machine to run draft, verify, accept and commit rounds with the DSpark drafter, with no CPU in between.</p>
 
 <h2 id="gpu">8. What a megakernel asks of the GPU, and the answers</h2>
 <div id="gpuc"></div>
@@ -245,8 +245,8 @@ threadgroup_barrier(mem_flags::mem_device);        <span class="c">// 6. release
 <h3>Where to read the code</h3>
 <div class="fig scroll"><table>
 <tr><th>File</th><th>Contents</th></tr>
-<tr><td><code>kernels/inkling_mk.py</code></td><td>Barrier, interpreter, base ops, pointer table, launcher</td></tr>
-<tr><td><code>kernels/inkling_mk_model.py</code></td><td>Model ops, program builder (<code>forward</code>, <code>_visit</code>, <code>commit</code>), state</td></tr>
+<tr><td><code>kernels/megakernel/mk.py</code></td><td>Barrier, interpreter, base ops, pointer table, launcher</td></tr>
+<tr><td><code>kernels/megakernel/model.py</code></td><td>Model ops, program builder (<code>forward</code>, <code>_visit</code>, <code>commit</code>), state</td></tr>
 <tr><td><code>bench/mk_barrier_probe.py</code></td><td>Residency, memory visibility, barrier cost</td></tr>
 <tr><td><code>bench/mk_abort_check.py</code></td><td>Proves a stuck grid exits</td></tr>
 <tr><td><code>bench/mk_decode_check.py</code></td><td>Per-visit correctness against the fused path</td></tr>

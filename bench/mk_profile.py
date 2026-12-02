@@ -16,10 +16,10 @@ import numpy as np
 from mlx_lm import load
 from mlx_lm.models.cache import make_prompt_cache
 
-from kernels import inkling_prefill as F
-from kernels.inkling_kvq import quantize_global_caches
-from kernels.inkling_mk import megakernel
-from kernels.inkling_mk_model import G, TGMEM, TPG, MKDecoder
+from kernels.inkling import prefill as F
+from kernels.inkling.kvq import quantize_global_caches
+from kernels.megakernel.mk import megakernel
+from kernels.megakernel.model import G, TGMEM, TPG, MKDecoder
 
 from .gpu_health import check
 from .inkling_prefill_profile import MODEL, corpus

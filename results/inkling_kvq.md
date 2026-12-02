@@ -6,7 +6,7 @@ Measured 2026-11-30 on a base M5 (32 GB) with MLX 0.32.5, the fused kernels (`ke
 
 - **What is quantized:** only the 8 global-attention layer passes. Their cache grows with context, at 32 KiB/token in bf16.
 - **What stays bf16:** the 40 sliding-window passes. Their cache is a fixed 1024-token window, about 168 MB.
-- **Format:** symmetric int8, one fp32 scale per 128-dim head vector: 8.25 bits per value, 16.5 KiB/token (`kernels/inkling_kvq.py`).
+- **Format:** symmetric int8, one fp32 scale per 128-dim head vector: 8.25 bits per value, 16.5 KiB/token (`kernels/inkling/kvq.py`).
 - **Decode kernels:** dequantize on load.
 - **NAX prefill attention:** feeds int8 K and V straight into the MMA.
   - Each score column is scaled by its key's K scale.

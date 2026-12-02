@@ -5,10 +5,10 @@ dequantized value rounded to bf16 (as the quality study's fake quantization). 8.
 value: the global cache goes from 32 KiB to 16.5 KiB per token. Sliding-window layers keep
 their bf16 RotatingKVCache (fixed 1024 tokens, 168 MB in total).
 
-Only the fused layer path (kernels/inkling_prefill.py) reads these caches; its attention
+Only the fused layer path (kernels/inkling/prefill.py) reads these caches; its attention
 kernels take (int8 values, scales) for K and V.
 
-    from kernels.inkling_kvq import quantize_global_caches
+    from kernels.inkling.kvq import quantize_global_caches
     cache = quantize_global_caches(make_prompt_cache(model))
 """
 

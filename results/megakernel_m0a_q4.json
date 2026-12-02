@@ -1,0 +1,178 @@
+{
+  "env": {
+    "hw_model": "Mac17,2",
+    "chip": "Apple M5",
+    "macos": "26.6.2",
+    "mlx": "0.32.5",
+    "device": {
+      "device_name": "Apple M5",
+      "max_recommended_working_set_size": 26800603136,
+      "memory_size": 34359738368,
+      "architecture": "applegpu_g17g",
+      "max_buffer_length": 20100448256,
+      "resource_limit": 499000
+    },
+    "power": "Now drawing from 'Battery Power'",
+    "lowpowermode": "lowpowermode         0",
+    "time": "2026-12-02T09:17:28"
+  },
+  "model": "Qwen3-0.6B-4bit",
+  "variant": "q4",
+  "weight_bytes": 335372288.0,
+  "bw": 128000000000.0,
+  "depths": {
+    "64": {
+      "floor_ms": 2.6774400000000003,
+      "pipelined": [
+        {
+          "median_ms": 3.323417000046902,
+          "min_ms": 3.229625000017222,
+          "p90_ms": 3.4047089999376112
+        },
+        {
+          "median_ms": 3.3427079999910347,
+          "min_ms": 3.2812090000788885,
+          "p90_ms": 3.401791999976922
+        },
+        {
+          "median_ms": 3.3327910000480188,
+          "min_ms": 3.2525409999379917,
+          "p90_ms": 3.4459169999081496
+        }
+      ],
+      "sync": [
+        {
+          "median_ms": 3.8909584999942126,
+          "min_ms": 3.8038339999957316,
+          "p90_ms": 3.9749999999685315
+        },
+        {
+          "median_ms": 3.8943334999999024,
+          "min_ms": 3.8251250000485015,
+          "p90_ms": 3.946667000036541
+        },
+        {
+          "median_ms": 3.8884374999952342,
+          "min_ms": 3.814583999997012,
+          "p90_ms": 3.9566670000112936
+        }
+      ],
+      "best": {
+        "pipe_median_ms": 3.323417000046902,
+        "pipe_min_ms": 3.229625000017222,
+        "sync_median_ms": 3.8884374999952342,
+        "sync_min_ms": 3.8038339999957316,
+        "pipe_over_floor": 1.2412666577203977,
+        "sync_over_floor": 1.4522967834929015
+      }
+    },
+    "512": {
+      "floor_ms": 3.078848,
+      "pipelined": [
+        {
+          "median_ms": 3.7291250000635046,
+          "min_ms": 3.6600419999786027,
+          "p90_ms": 3.9109580000058486
+        },
+        {
+          "median_ms": 3.7451250000231084,
+          "min_ms": 3.653458000030696,
+          "p90_ms": 3.853332999938175
+        },
+        {
+          "median_ms": 3.725417000055131,
+          "min_ms": 3.6573749999888605,
+          "p90_ms": 3.818125000066175
+        }
+      ],
+      "sync": [
+        {
+          "median_ms": 4.295437000052971,
+          "min_ms": 4.170625000028849,
+          "p90_ms": 4.368708000015431
+        },
+        {
+          "median_ms": 4.274687000020094,
+          "min_ms": 4.163916999914363,
+          "p90_ms": 4.343291999930443
+        },
+        {
+          "median_ms": 4.287812000029589,
+          "min_ms": 4.215625000028922,
+          "p90_ms": 4.406958999993549
+        }
+      ],
+      "best": {
+        "pipe_median_ms": 3.725417000055131,
+        "pipe_min_ms": 3.653458000030696,
+        "sync_median_ms": 4.274687000020094,
+        "sync_min_ms": 4.163916999914363,
+        "pipe_over_floor": 1.2100035467990402,
+        "sync_over_floor": 1.3884046890330717
+      }
+    },
+    "2048": {
+      "floor_ms": 4.4551039999999995,
+      "pipelined": [
+        {
+          "median_ms": 4.9911249999468055,
+          "min_ms": 4.9265420000210725,
+          "p90_ms": 5.077541999980895
+        },
+        {
+          "median_ms": 4.982415999961631,
+          "min_ms": 4.92387500003133,
+          "p90_ms": 5.053875000044172
+        },
+        {
+          "median_ms": 4.992709000021023,
+          "min_ms": 4.929624999931548,
+          "p90_ms": 5.136957999980041
+        }
+      ],
+      "sync": [
+        {
+          "median_ms": 5.599416499933341,
+          "min_ms": 5.500917000063055,
+          "p90_ms": 5.7130420000248705
+        },
+        {
+          "median_ms": 5.584417000022768,
+          "min_ms": 5.505582999944636,
+          "p90_ms": 5.719208999948933
+        },
+        {
+          "median_ms": 5.598812500011263,
+          "min_ms": 5.501666999975896,
+          "p90_ms": 5.804041999908804
+        }
+      ],
+      "best": {
+        "pipe_median_ms": 4.982415999961631,
+        "pipe_min_ms": 4.92387500003133,
+        "sync_median_ms": 5.584417000022768,
+        "sync_min_ms": 5.500917000063055,
+        "pipe_over_floor": 1.1183613221962119,
+        "sync_over_floor": 1.2534874606794293
+      }
+    }
+  },
+  "primitives": 538,
+  "primitive_kinds": {
+    "Gather": 3,
+    "Squeeze": 3,
+    "Quantize": 1,
+    "RMSNorm": 113,
+    "QuantizedMatmul": 197,
+    "Reshape": 112,
+    "Transpose": 112,
+    "RoPE": 56,
+    "Broadcast": 56,
+    "Full": 56,
+    "SliceUpdate": 56,
+    "Slice": 56,
+    "ScaledDotProductAttention": 28,
+    "Add": 56,
+    "CompiledSigmoidBroadcastBroadcastMultiplyBroadcastBroadcastMultiply": 28
+  }
+}

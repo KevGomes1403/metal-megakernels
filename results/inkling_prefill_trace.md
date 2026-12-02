@@ -78,8 +78,8 @@ Fixes 1–3 should take d=0 from about 3.7 s to about 2.2–2.4 s (850–930 tok
 ## After fixes 1–3 (2026-11-30)
 
 **Code:**
-- `kernels/inkling_prefill.py`: fused prefill path for one decoder visit, installed with `patch(model)`. It is used for chunks of L ≥ 32; decode and the L=8 DSpark verify still go through the stock code.
-- `kernels/inkling_attention.py`: NAX relative attention.
+- `kernels/inkling/prefill.py`: fused prefill path for one decoder visit, installed with `patch(model)`. It is used for chunks of L ≥ 32; decode and the L=8 DSpark verify still go through the stock code.
+- `kernels/inkling/attention.py`: NAX relative attention.
 - `bench/inkling_prefill_check.py`: correctness gate and timing.
 
 ### Changes

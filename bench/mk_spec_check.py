@@ -1,4 +1,4 @@
-"""Fused DSpark megakernel (kernels/inkling_mk_spec.py) vs MLX DSpark (bench/dspark_mlx.py).
+"""Fused DSpark megakernel (kernels/megakernel/spec.py) vs MLX DSpark (bench/dspark_mlx.py).
 
 Per prompt (gsm8k / humaneval, chat template, same as bench/inkling_dspark_mlx.py):
   1. prefill with MLX (fused target + drafter inject), copy the state into the megakernel
@@ -17,8 +17,8 @@ import mlx.core as mx
 import numpy as np
 from mlx_lm import load
 
-from kernels import inkling_prefill as F
-from kernels.inkling_mk_spec import MKSpec
+from kernels.inkling import prefill as F
+from kernels.megakernel.spec import MKSpec
 
 from . import dspark_mlx as DS
 from .gpu_health import check

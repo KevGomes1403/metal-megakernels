@@ -17,7 +17,7 @@ Replay model (single user, no concurrency, think time not replayed):
     interactivity = 1 / ITL (tokens/s/user). The rest of the reply (out - DECODE_N)
     is written to the cache untimed, so the next turn sees the right context length.
     Turn latency = TTFT + (out - 1) * ITL (decode extrapolated from DECODE_N tokens).
-  * before = stock MLX MoE; after = kernels.moe_midfill for prefill chunks of
+  * before = stock MLX MoE; after = kernels.moe.midfill for prefill chunks of
     S <= CUSTOM_MAX_S tokens (stock above that and for decode). Same loop for both,
     so the comparison isolates the kernel (mlx-lm's S-1+1 prefill split is not used).
 
@@ -35,7 +35,7 @@ import mlx_lm.models.qwen3_moe as Q
 from mlx_lm import load
 from mlx_lm.models.cache import make_prompt_cache, trim_prompt_cache
 
-import kernels.moe_midfill as K
+import kernels.moe.midfill as K
 
 from .common import save
 from .e2e_mlx import corpus_tokens

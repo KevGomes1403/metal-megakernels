@@ -39,18 +39,51 @@ before and after.
 `docs/inkling_megakernel.html` explains the design: the grid, interpreter, barrier,
 pointer table and loop.
 
+## mkc: a megakernel compiler for decode
+
+`mkc/` turns "one persistent kernel per decode loop" into a reusable runtime: an op graph with
+byte-interval barrier derivation, an arena planner, a software grid barrier, dynamic work
+tickets, an on-GPU token loop, and profiling hooks (knockout, duplication, tap). Models are
+ports built on it; plan, design and measurements are in `docs/megakernel_compiler_plan.md`.
+
+Batch-1 greedy decode, ms/token, interleaved A/B against stock `mlx_lm` (lower ratio is faster,
+same greedy tokens), base M5:
+
+| Model | ctx 64 | ctx 512 | ctx 2000 | Byte floor |
+|---|---|---|---|---|
+| Qwen3.5-35B-A3B 4bit (gated DeltaNet hybrid MoE) | 0.921x | 0.919x | 0.937x | 14.0 ms |
+| gpt-oss-20b MXFP4 (sliding/full attention, sinks) | 0.90x | 0.90x | 0.91x | 15.35 ms |
+| Nemotron-3-Nano-30B-A3B (Mamba2 hybrid MoE) | 0.91x | 0.91x | 0.91x | 15.09 ms |
+| GLM-4.7-Flash 4bit (MLA + MoE) | 0.951x | 0.941x | 0.958x | 15.86 ms |
+| Qwen3-0.6B 4bit | 1.045x | 1.012x | | not a target (tiny model, slightly slower than stock) |
+
+The byte floor is bytes read per token divided by the measured 127.5 GB/s GPU peak. Stock
+streams at 85-90% of that, mkc at ~95-98% on three of the four. Scope: batch-1 decode only,
+no prefill or speculation yet, and each model is a hand-written port (new ops where needed).
+
+    uv run python -m bench.mkc_vs_stock glm --ctx 64,512,2000     # interleaved A/B vs stock
+    uv run python -m bench.mkc_tune_arch qwen35 --sweep act1=16,24 # end-to-end knob sweep
+    uv run python -m bench.mkc_profile_arch nemotron --ko moe_gu   # knockout profile
+    uv run python -m bench.mkc_first_token gptoss --n 24           # next-token agreement
+    uv run python -m tests.test_mkc_glm --layers 0,1,2             # per-layer diff vs stock
+
+`<arch>` is one of `qwen3 qwen35 gptoss nemotron glm` (`bench/mkc_archs.py`).
+
 ## Layout
 
 | Path | Contents |
 |---|---|
-| `kernels/inkling_mk.py` | grid barrier with abort word, interpreter, pointer table, launcher |
-| `kernels/inkling_mk_model.py` | model ops and program builder (decode / verify) |
-| `kernels/inkling_mk_spec.py` | fused DSpark rounds |
-| `kernels/inkling_*.py` | fused MLX-path kernels (prefill, decode MoE, attention, KV quant, SSD expert offload) |
-| `bench/mk_*_check.py` | correctness gates vs the MLX reference |
-| `bench/mk_profile.py`, `bench/mk_spec_profile.py` | knockout profiling |
-| `bench/mk_gemv_micro.py`, `bench/mk_moe_micro.py` | op microbenchmarks on real weights |
-| `bench/tg_placement_probe.py`, `bench/gpu_health.py` | threadgroup placement probe, GPU health check |
+| `mkc/` | the compiler: `core` (graph, planner, barriers), `passes`, `ops_*` (op libraries), `models/` (Qwen3, Qwen3.5, gpt-oss, Nemotron-H, GLM-4.7-Flash) |
+| `tests/` | `test_mkc_*`: per-layer exactness vs stock mlx_lm, core/op checks |
+| `kernels/megakernel/` | Inkling persistent megakernel: `mk` (grid barrier with abort word, interpreter, pointer table, launcher), `model` (ops, program builder), `spec` (fused DSpark rounds) |
+| `kernels/inkling/` | fused MLX-path Inkling kernels: `prefill`, `decode_attn`, `decode_moe`, `attention`, `gemv`, `kvq` (int8 KV cache), `moe_prefill`, `offload` (SSD experts) |
+| `kernels/moe/` | MoE midfill kernels on the M5 matrix units: `midfill` (+ `midfill_tuned.json`), `staged` |
+| `kernels/mlx_headers.py` | pulls MLX's Metal headers for inlining into custom kernels |
+| `bench/mkc_*.py` | mkc benches: `mkc_vs_stock`, `mkc_tune_arch`, `mkc_profile_arch`, `mkc_first_token`, microbenches, barrier oracle |
+| `bench/mk_*.py` | Inkling megakernel correctness gates, knockout profiles, microbenches; `mk_m0a` asks which models benefit from a megakernel |
+| `bench/inkling_*.py` | Inkling baselines, offload, 128K context, serving |
+| `bench/moe_*.py` and the rest | step 1-4 characterization and MoE midfill harness |
+| `docs/` | `inkling_megakernel.html` (design explainer), `megakernel_compiler_plan.md` (mkc plan and results) |
 | `results/` | JSON / markdown outputs of the benches |
 | `.claude/skills/` | agent skills: writing and optimizing Apple-silicon megakernels |
 
@@ -117,10 +150,10 @@ Results: `results/moe_harness_summary.md`.
 
 ### Midfill MoE kernel (step 4b)
 
-`kernels/moe_midfill.py`: expert-grouped gate+up+SwiGLU / down / combine on the M5 matrix
-units (MPP `matmul2d`), knobs tuned per S in `kernels/moe_midfill_tuned.json`.
+`kernels/moe/midfill.py`: expert-grouped gate+up+SwiGLU / down / combine on the M5 matrix
+units (MPP `matmul2d`), knobs tuned per S in `kernels/moe/midfill_tuned.json`.
 
-    uv run python -m bench.moe_kernel_bench --impl kernels.moe_midfill:moe   # score vs floor
+    uv run python -m bench.moe_kernel_bench --impl kernels.moe.midfill:moe   # score vs floor
     uv run python -m bench.moe_tune                                          # re-tune knobs per S
     uv run python -m bench.moe_kernel_parts --S 16,64,256                    # per-launch breakdown
     uv run python -m bench.moe_e2e                                           # inside the model forward

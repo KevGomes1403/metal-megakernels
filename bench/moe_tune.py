@@ -1,8 +1,8 @@
-"""Search kernels.moe_midfill knobs per S on the real-routing fixtures.
+"""Search kernels.moe.midfill knobs per S on the real-routing fixtures.
 
 For each S, times every config round-robin (bench.moe_kernel_bench.evaluate) and
 keeps the fastest one that passes the correctness gate. Writes the winners to
-kernels/moe_midfill_tuned.json, which kernels.moe_midfill.moe() uses when called
+kernels/moe/midfill_tuned.json, which kernels.moe.midfill.moe() uses when called
 without explicit knobs.
 
     uv run python -m bench.moe_tune                       # default grid, P=8192
@@ -14,13 +14,13 @@ import functools
 import json
 from pathlib import Path
 
-import kernels.moe_midfill as K
+import kernels.moe.midfill as K
 
 from .common import save
 from .moe_fixtures import S_SWEEP
 from .moe_kernel_bench import evaluate
 
-OUT = Path(K.__file__).with_name("moe_midfill_tuned.json")
+OUT = Path(K.__file__).with_name("midfill_tuned.json")
 
 # Explicit candidate list (rp only matters for sched="rp"). kb=2, pf=0, opk=16 won every
 # earlier sweep; opk=32 / pf=1 / skip=1 / bt="bfloat" never helped (see the kernel docstring).

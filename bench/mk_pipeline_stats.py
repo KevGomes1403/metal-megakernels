@@ -10,9 +10,9 @@ import subprocess
 import mlx.core as mx
 from mlx_lm import load
 
-from kernels import inkling_mk as K
-from kernels import inkling_mk_model as M
-from kernels import inkling_prefill as F
+from kernels.megakernel import mk as K
+from kernels.megakernel import model as M
+from kernels.inkling import prefill as F
 
 from . import mk_moe_micro as B
 from .inkling_prefill_profile import MODEL, ROOT
@@ -23,7 +23,7 @@ PRELUDE = "#include <metal_stdlib>\nusing namespace metal;\n"
 
 
 def mk_source(ext, nins, tgmem=M.TGMEM, tpg=M.TPG):
-    """The megakernel as MLX would build it (kernels/inkling_mk.megakernel), as a plain kernel named k."""
+    """The megakernel as MLX would build it (kernels/megakernel/mk.megakernel), as a plain kernel named k."""
     body = K.SOURCE.replace("EXT_CASES", ext[2])
     consts = (f"constant constexpr int TPG = {tpg};\nconstant constexpr uint NINS = {nins};\n"
               f"constant constexpr uint BAR_EXTRA = 0;\nconstant constexpr int TGMEM = {tgmem};\n")

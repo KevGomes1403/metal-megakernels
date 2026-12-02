@@ -1,4 +1,4 @@
-"""Decode megakernel (kernels/inkling_mk_model.py) vs the fused MLX path: exactness and speed.
+"""Decode megakernel (kernels/megakernel/model.py) vs the fused MLX path: exactness and speed.
 
 Prefill real text (fused path, int8 global KV unless --bf16-kv), take one fused decode step
 (caches in decode layout), copy the state into the megakernel, then:
@@ -19,9 +19,9 @@ from mlx_lm import load
 from mlx_lm.generate import generate_step
 from mlx_lm.models.cache import make_prompt_cache
 
-from kernels import inkling_prefill as F
-from kernels.inkling_kvq import quantize_global_caches
-from kernels.inkling_mk_model import MKDecoder
+from kernels.inkling import prefill as F
+from kernels.inkling.kvq import quantize_global_caches
+from kernels.megakernel.model import MKDecoder
 
 from .gpu_health import check
 from .inkling_prefill_profile import MODEL, ROOT, corpus

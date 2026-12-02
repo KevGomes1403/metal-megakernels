@@ -1,7 +1,7 @@
 """SSD expert offload, real runtime: decode speed and exactness vs expert RAM budget.
 
 Prefill a real-text prompt, then greedy-decode N tokens with generate_step (fused kernels,
-int8 global KV). Configs: everything resident (reference), and kernels/inkling_offload.py
+int8 global KV). Configs: everything resident (reference), and kernels/inkling/offload.py
 with either the looped core pinned (layers 6-17 resident, 12 streamed visits per token)
 or every layer streamed (48). The expert file is read uncached (F_NOCACHE; written with
 F_NOCACHE so its pages never enter the file cache).
@@ -19,9 +19,9 @@ from mlx_lm import load
 from mlx_lm.generate import generate_step
 from mlx_lm.models.cache import make_prompt_cache
 
-from kernels import inkling_prefill as F
-from kernels.inkling_kvq import quantize_global_caches
-from kernels.inkling_offload import ExpertCache, repack
+from kernels.inkling import prefill as F
+from kernels.inkling.kvq import quantize_global_caches
+from kernels.inkling.offload import ExpertCache, repack
 
 from .inkling_prefill_profile import MODEL, ROOT, corpus
 

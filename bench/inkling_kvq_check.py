@@ -1,4 +1,4 @@
-"""Int8 global KV cache (kernels/inkling_kvq.py): kernel correctness, memory, speed.
+"""Int8 global KV cache (kernels/inkling/kvq.py): kernel correctness, memory, speed.
 
 1. The real int8 cache + int8 attention kernels must reproduce the quality study's fake
    quantization (bench/inkling_kvquant_quality.py, int8_h128 on global layers): same
@@ -18,8 +18,8 @@ from mlx_lm import load
 from mlx_lm.generate import generate_step
 from mlx_lm.models.cache import make_prompt_cache
 
-from kernels import inkling_prefill as F
-from kernels.inkling_kvq import quantize_global_caches
+from kernels.inkling import prefill as F
+from kernels.inkling.kvq import quantize_global_caches
 
 from .inkling_kvquant_quality import symq
 from .inkling_prefill_profile import MODEL, ROOT, corpus

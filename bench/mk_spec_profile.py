@@ -1,4 +1,4 @@
-"""Where a fused DSpark round (kernels/inkling_mk_spec.py) spends its time: knockout profiling.
+"""Where a fused DSpark round (kernels/megakernel/spec.py) spends its time: knockout profiling.
 
 Prefill one real prompt, build MKSpec, then time N-round launches of the spec program with every
 instruction of one op class turned into a no-op (grid barrier kept), and the draft-only program.
@@ -18,10 +18,10 @@ import mlx.core as mx
 import numpy as np
 from mlx_lm import load
 
-from kernels import inkling_prefill as F
-from kernels.inkling_mk import megakernel
-from kernels.inkling_mk_model import G, TGMEM, TPG
-from kernels.inkling_mk_spec import MKSpec
+from kernels.inkling import prefill as F
+from kernels.megakernel.mk import megakernel
+from kernels.megakernel.model import G, TGMEM, TPG
+from kernels.megakernel.spec import MKSpec
 
 from . import dspark_mlx as DS
 from .gpu_health import check

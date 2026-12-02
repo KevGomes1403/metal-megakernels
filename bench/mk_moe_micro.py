@@ -1,4 +1,4 @@
-"""Microbenchmark: the megakernel MoE ops (kernels/inkling_mk_model.py mk_moe_up / mk_moe_down_a) alone,
+"""Microbenchmark: the megakernel MoE ops (kernels/megakernel/model.py mk_moe_up / mk_moe_down_a) alone,
 on the real NVFP4 expert weights of all 44 NVFP4 layer visits, with synthetic routing of L tokens
 (token 0: 8 random experts; later tokens reuse an earlier token's expert with probability --share).
 
@@ -15,8 +15,8 @@ import mlx.core as mx
 import numpy as np
 from mlx_lm import load
 
-from kernels import inkling_mk_model as M
-from kernels.inkling_mk import Program, Ptrs, f2u, megakernel
+from kernels.megakernel import model as M
+from kernels.megakernel.mk import Program, Ptrs, f2u, megakernel
 
 from .inkling_prefill_profile import MODEL
 
@@ -47,7 +47,7 @@ def cpu_slot_plan(idx):
 
 
 def cpu_moe_plan(idx):
-    """kernels/inkling_mk_model.mk_moe_plan_sg on the CPU."""
+    """kernels/megakernel/model.mk_moe_plan_sg on the CPU."""
     out = np.zeros(129 + 64 * 8, np.uint32)
     ue = []
     for s_, e in enumerate(idx.tolist()):
@@ -177,8 +177,8 @@ if __name__ == "__main__":
 
 
 def mlx_reference(model, L, share, iters=8, chain=True):
-    """The fused path's small-L MoE (kernels/inkling_decode_moe.moe_small) on the same kind of routing."""
-    from kernels import inkling_decode_moe as DM
+    """The fused path's small-L MoE (kernels/inkling/decode_moe.moe_small) on the same kind of routing."""
+    from kernels.inkling import decode_moe as DM
     lm = model.model.language_model
     rng = np.random.default_rng(0)
     work, nbytes = [], 0

@@ -13,10 +13,10 @@
 Safety: a slot is only overwritten during `ensure`, after mx.eval(idx). Every earlier MoE
 kernel that read the pool feeds the hidden state that idx depends on, so it has finished.
 
-    from kernels.inkling_offload import ExpertCache, repack
+    from kernels.inkling.offload import ExpertCache, repack
     repack(model, path)                        # once
     cache = ExpertCache(model, path, streamed=range(24), budget_gb=8)
-    cache.install(model)                       # after kernels.inkling_prefill.patch(model)
+    cache.install(model)                       # after kernels.inkling.prefill.patch(model)
 """
 
 import collections
@@ -172,7 +172,7 @@ class ExpertCache:
                 ex = layer.mlp.experts
                 for m, p in PARTS:
                     setattr(getattr(ex, m), p, mx.zeros((1, 1, 1), getattr(getattr(ex, m), p).dtype))
-        from . import inkling_prefill
+        from . import prefill as inkling_prefill
         inkling_prefill.ASYNC_EACH_LAYER = async_layers
         mx.clear_cache()
 

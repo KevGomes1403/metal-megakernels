@@ -1,4 +1,4 @@
-"""Per-launch breakdown of kernels.moe_midfill on real fixtures.
+"""Per-launch breakdown of kernels.moe.midfill on real fixtures.
 
 Times each stage over all 48 layers separately (inputs precomputed, layers chained
 with mx.depends) with the tuned config for S, and compares it with its own floor.
@@ -18,7 +18,7 @@ import time
 import mlx.core as mx
 from mlx_lm import load
 
-import kernels.moe_midfill as K
+import kernels.moe.midfill as K
 
 from .model_bytes import MODEL, account
 from .moe_kernel_bench import BW, load_fixture

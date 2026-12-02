@@ -1,12 +1,12 @@
 """B-stationary MoE kernels for the compute-bound end of midfill (S >= 64).
 
 NEGATIVE RESULT, kept for reference: correct, but 5-10% slower than
-kernels.moe_midfill on real routing and ~30% slower compute-bound (7.8-8.4 vs
+kernels.moe.midfill on real routing and ~30% slower compute-bound (7.8-8.4 vs
 10.9-11.7 TFLOPS on a padding-free probe). Barriers, threadgroup round trips and
 lower occupancy cost more than the shared dequant saves.
 
 Same three-launch structure, fragment layout, x/act pre-permutation and epilogues
-as kernels.moe_midfill (v1), but the weight tile is shared through threadgroup
+as kernels.moe.midfill (v1), but the weight tile is shared through threadgroup
 memory instead of being private to one simdgroup:
 
   threadgroup = NSG(=4) simdgroups owning one (expert, 32 B-rows) slice
@@ -26,7 +26,7 @@ skips that chunk's MMAs (a uniform branch around the whole chunk).
 
 import mlx.core as mx
 
-from . import moe_midfill as V1
+from . import midfill as V1
 
 TOPK = 8
 

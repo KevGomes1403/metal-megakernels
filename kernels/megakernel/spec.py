@@ -18,8 +18,8 @@ activations, f32 Markov head), so drafts match it up to accumulation order.
 import mlx.core as mx
 import numpy as np
 
-from .inkling_mk import Program
-from .inkling_mk_model import D, G, HALF_SG, LMAX, TPG, MKModel, Ops, _pp, _vloop
+from .mk import Program
+from .model import D, G, HALF_SG, LMAX, TPG, MKModel, Ops, _pp, _vloop
 
 B = 8          # drafter block rows
 NH, NKV, HD = 24, 8, 128
@@ -368,7 +368,7 @@ class MKSpec(MKModel):
                      + _pp("float2", 5) + ", p[8], as_type<float>(p[9]), gsg, nsg, lane);")
         am = ops.add("dargmax", None, "if (vtg == 0 && sgi == 0) mk_argmax(" + _pp("const float2", 0) + ", n, "
                      + _pp("uint", 1) + " + p[2] + 1, lane);")
-        from .inkling_mk import f2u
+        from .mk import f2u
         for j in range(K):
             prog.raw(rnn, 0, 0, [P(self.rnn_w), P(self.rnn_b), P(self.mstate), P(dr.w1), P(self.blk), P(self.dhid),
                                  P(self.frnn), P(self.stw), j, P(self.jo)])

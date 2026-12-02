@@ -12,7 +12,7 @@ WM = WN = 2, transpose, group 16, 4 bits, global scale (as MLX dispatches for th
 
 import mlx.core as mx
 
-from .mlx_headers import inline
+from ..mlx_headers import inline
 
 _HEADER = None
 

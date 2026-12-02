@@ -14,9 +14,9 @@ import mlx.core as mx
 import numpy as np
 from mlx_lm import load
 
-from kernels import inkling_mk as K
-from kernels import inkling_mk_model as M
-from kernels import inkling_prefill as F
+from kernels.megakernel import mk as K
+from kernels.megakernel import model as M
+from kernels.inkling import prefill as F
 
 from . import mk_moe_micro as B
 from .inkling_prefill_profile import MODEL

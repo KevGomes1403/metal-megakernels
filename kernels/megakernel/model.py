@@ -1,17 +1,17 @@
-"""Inkling-2-Mini as persistent megakernel programs (kernels/inkling_mk.py): decode and verify.
+"""Inkling-2-Mini as persistent megakernel programs (kernels/megakernel/mk.py): decode and verify.
 
 A forward over a block of L tokens (L = 1 decode, L = K + 1 speculative verify) is a list of
 instructions: embed -> 48 layer visits (6 prelude, 12 core x 3 passes, 6 coda) -> final depth
 attention + norm -> LM head with per-row argmax. One launch loops rounds on the GPU:
 forward -> accept (compare drafts with the argmaxes) -> commit (conv states and position at
 the accepted prefix) -> next round. The ops reuse the fused-path kernel bodies
-(kernels/inkling_prefill.py, inkling_decode_attn.py), so math and rounding are the fused path's.
+(kernels/inkling/prefill.py, inkling/decode_attn.py), so math and rounding are the fused path's.
 
 State is owned by the megakernel, copied once from MLX caches after a prefill and at least one
 fused decode step (so rotating caches are in decode layout):
   * KV: sliding-window visits keep a ring of RS = 1040 slots (slot = position % RS: 16 slots of
     slack, so a rejected draft's writes never clobber keys the next round still sees); global
-    visits a linear buffer (bf16, or int8 + fp32 scale per head vector, kernels/inkling_kvq.py)
+    visits a linear buffer (bf16, or int8 + fp32 scale per head vector, kernels/inkling/kvq.py)
   * conv states (4 per visit): ops only read them and keep their block inputs; commit rebuilds
     each state at the accepted prefix
   * words st[0] position of block row 0, [1] next input token, [2] tokens emitted, [3] accepted
@@ -22,10 +22,10 @@ import numpy as np
 from mlx_lm.models.cache import KVCache, RotatingKVCache
 from mlx_lm.models.inkling2 import layers as Lm
 
-from . import inkling_decode_attn as DA
-from . import inkling_prefill as F
-from .inkling_kvq import Q8KVCache
-from .inkling_mk import Program, Ptrs, f2u, megakernel
+from ..inkling import decode_attn as DA
+from ..inkling import prefill as F
+from ..inkling.kvq import Q8KVCache
+from .mk import Program, Ptrs, f2u, megakernel
 
 D = 2304
 # Grid: G threadgroups x TPG threads, 1024 threads per core (the expert GEMVs need the occupancy: MoE 83 -> 115
@@ -100,7 +100,7 @@ def gen_qkv_post(swa, q8):
     old_st = """            device bfloat16_t* dst = isk ? k : v;
             for (int e = 0; e < 4; e++) dst[size_t(t) * KC + h * DH + lane * 4 + e] = bfloat16_t(y[e] * f);"""
     if q8:
-        new_st = """            {   // int8 cache: symmetric per head vector, scale = max|x| / 127 (kernels/inkling_kvq.py)
+        new_st = """            {   // int8 cache: symmetric per head vector, scale = max|x| / 127 (kernels/inkling/kvq.py)
                 float vq[4], am = 0.0f;
                 for (int e = 0; e < 4; e++) { vq[e] = float(bfloat16_t(y[e] * f)); am = max(am, metal::abs(vq[e])); }
                 am = simd_max(am);
@@ -667,7 +667,7 @@ inline void mk_moe_down_b(const device float* ys, const device float* wts, const
     }
 }
 
-// message gate up-projection (kernels/inkling_prefill._GATE_UP), rows gt = g * L + t, grid-stride;
+// message gate up-projection (kernels/inkling/prefill._GATE_UP), rows gt = g * L + t, grid-stride;
 // dn layout (L, GG, 64)
 inline void mk_gate_up(const device bfloat16_t* dn, const device float* wr, const device float* h,
                        const device float* msgs, device float* o, uint GG, uint HN, uint MOFF, uint L,
@@ -702,7 +702,7 @@ inline void mk_gate_up(const device bfloat16_t* dn, const device float* wr, cons
     }
 }
 
-// attention pass 2 (kernels/inkling_decode_attn._PASS2), TPG / 128 heads per threadgroup
+// attention pass 2 (kernels/inkling/decode_attn._PASS2), TPG / 128 heads per threadgroup
 inline void mk_att_p2(const device float* po, const device float* pm, const device float* pl,
                       const device bfloat16_t* sinks, const device bfloat16_t* gate, device bfloat16_t* out,
                       int NS, uint h, uint dd) {
@@ -846,7 +846,7 @@ _RMS_HID = """
 
 def gen_msgbank():
     """Messages of one core layer for the next pass: depth attention of its 4 queries over
-    [b12 of the previous pass, rms(hidden at its end)] (kernels/inkling_prefill.depth_attn), per row."""
+    [b12 of the previous pass, rms(hidden at its end)] (kernels/inkling/prefill.depth_attn), per row."""
     body = _depth_row_body(_RMS_HID + """
 #define BLK(i, d) blk[size_t(row) * D + (d)]
 #define PART pr
@@ -930,7 +930,7 @@ def _nx_switch(call, nmax):
 
 class MKModel:
     """Megakernel programs for one Inkling model + decode state. model: patched with
-    kernels/inkling_prefill.patch; cache: its MLX prompt cache after prefill and >= 1 fused decode step."""
+    kernels/inkling/prefill.patch; cache: its MLX prompt cache after prefill and >= 1 fused decode step."""
 
     def __init__(self, model, cache, max_new=256):
         mx.set_wired_limit(24 << 30)

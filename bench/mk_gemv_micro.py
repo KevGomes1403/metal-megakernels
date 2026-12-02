@@ -19,8 +19,8 @@ import mlx.core as mx
 import numpy as np
 from mlx_lm import load
 
-from kernels import inkling_mk_model as M
-from kernels.inkling_mk import Program, Ptrs, megakernel
+from kernels.megakernel import model as M
+from kernels.megakernel.mk import Program, Ptrs, megakernel
 
 from .inkling_prefill_profile import MODEL
 
@@ -124,7 +124,7 @@ def main():
     ballast = [mx.ones((256 << 20,), mx.uint32) for _ in range(int(a.ballast))]
     mx.eval(ballast)
     model, _ = load(str(MODEL))
-    from kernels import inkling_prefill as F
+    from kernels.inkling import prefill as F
     F.patch(model)
     lm = model.model.language_model
     L = a.L

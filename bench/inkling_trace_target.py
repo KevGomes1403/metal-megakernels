@@ -2,7 +2,7 @@
 
 Same region / marker protocol as bench/trace_target.py, so bench/trace_report.py reads it.
 Each region is one prefill chunk of real text (hidden states only, as generate_step does).
-INK_FUSED=1 traces the fused path (kernels/inkling_prefill.py). INK_MODE=decode traces
+INK_FUSED=1 traces the fused path (kernels/inkling/prefill.py). INK_MODE=decode traces
 16 greedy decode tokens per region instead.
 
     xcrun xctrace record --template 'Metal System Trace' --output traces/ink_ops.trace \
@@ -40,8 +40,8 @@ def main():
     depths = [int(x) for x in sys.argv[2].split(",")] if len(sys.argv) > 2 else [0, 8192]
     model, tok = load(str(MODEL))
     lm = model.model.language_model
-    if os.environ.get("INK_FUSED"):  # kernels/inkling_prefill.py fused path
-        from kernels.inkling_prefill import patch
+    if os.environ.get("INK_FUSED"):  # kernels/inkling/prefill.py fused path
+        from kernels.inkling.prefill import patch
         patch(model)
     ids = corpus(tok, 40_000)
 

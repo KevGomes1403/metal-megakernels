@@ -12,7 +12,7 @@ Reference noise: stock MLX vs the fused path, both with a bf16 cache.
 Formats are MLX's mx.quantize modes on the 128-dim head vectors (bits per value incl. scales):
   affine8 g64 (8.5), mxfp8 (8.25), affine4 g64 (4.5), affine4 g32 (5), nvfp4 (4.5), mxfp4 (4.25);
   symmetric absmax with fp32 scales: int8_h128 (8.25), int4_g32 (5), int4_g16 (6);
-  real_int8: the implementation (kernels/inkling_kvq.py: int8_h128 cache, int8 MMA kernels).
+  real_int8: the implementation (kernels/inkling/kvq.py: int8_h128 cache, int8 MMA kernels).
 
     third_party/mlx-lm-inkling/.venv/bin/python -m bench.inkling_kvquant_quality [--seq 16384]
 """
@@ -24,7 +24,7 @@ import mlx.core as mx
 from mlx_lm import load
 from mlx_lm.models.cache import make_prompt_cache
 
-from kernels import inkling_prefill as F
+from kernels.inkling import prefill as F
 
 from .inkling_prefill_profile import MODEL, ROOT, corpus
 
@@ -75,14 +75,14 @@ def docs_corpus(tok, n):
     return ids
 
 
-REAL_INT8 = {"v": False}   # use the real int8 global cache (kernels/inkling_kvq.py)
+REAL_INT8 = {"v": False}   # use the real int8 global cache (kernels/inkling/kvq.py)
 
 
 def hidden(model, ids):
     lm = model.model.language_model
     cache = make_prompt_cache(model)
     if REAL_INT8["v"]:
-        from kernels.inkling_kvq import quantize_global_caches
+        from kernels.inkling.kvq import quantize_global_caches
         quantize_global_caches(cache)
     hs = []
     for i in range(0, len(ids), 2048):

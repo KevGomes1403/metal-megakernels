@@ -21,9 +21,9 @@ control flow (draft -> verify -> accept loops), and multi-token rounds.
 Optimization method (profiling, ablations, measured numbers) lives in the companion skill
 `apple-megakernel-optimization`. Read it before tuning anything.
 
-The reference implementation is in this repo: `kernels/inkling_mk.py` (barrier, interpreter,
-pointer table, launcher), `kernels/inkling_mk_model.py` (ops + program builder),
-`kernels/inkling_mk_spec.py` (fused speculative decoding), and the explainer
+The reference implementation is in this repo: `kernels/megakernel/mk.py` (barrier, interpreter,
+pointer table, launcher), `kernels/megakernel/model.py` (ops + program builder),
+`kernels/megakernel/spec.py` (fused speculative decoding), and the explainer
 `docs/inkling_megakernel.html`.
 
 ## 1. The grid: one 1024-thread threadgroup per GPU core
