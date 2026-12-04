@@ -119,20 +119,20 @@ ROUTE = OpDef(
             for (int i = 0; i < 8; i++) { pr[i] = metal::precise::exp(pr[i] - mx); sm += pr[i]; }
             sm = simd_sum(sm);
             for (int i = 0; i < 8; i++) pr[i] = rbf(pr[i] / sm);
-            float myw = 0.0f, tot = 0.0f;   // lane k keeps the k-th selected (value, expert)
-            uint myi = 0;
+            float vals[8]; uint wins[8];   // the selected (value, expert), largest first
             for (uint k = 0; k < 8; k++) {
                 // ties (common: bf16 probabilities) go to the higher expert index, as mx.argpartition's stable sort leaves them last
                 float best = -INFINITY; uint be = 0;
-                for (int i = 0; i < 8; i++) { const uint e = lane + 32 * i; if (pr[i] > best || (pr[i] == best && e > be)) { best = pr[i]; be = e; } }
+                for (uint i = 0; i < 8; i++) { const uint e = lane + 32 * i; if (pr[i] > best || (pr[i] == best && e > be)) { best = pr[i]; be = e; } }
                 const float tv = simd_max(best);
                 const uint win = simd_max(best == tv ? be : 0u);
-                for (int i = 0; i < 8; i++) if (lane + 32 * i == win) pr[i] = -INFINITY;
-                if (lane == k) { myw = tv; myi = win; }
-                tot += tv;
+                for (uint i = 0; i < 8; i++) if (lane + 32 * i == win) pr[i] = -INFINITY;
+                vals[k] = tv; wins[k] = win;
             }
-            tot = rbf(tot);
-            if (lane < 8) { idx[lane] = myi; wts[lane] = rbf(myw / tot); }
+            // stock's order and rounding: experts from the smallest weight to the largest, the sum accumulated in bf16 one term at a time
+            float tot = 0.0f;
+            for (uint k = 8; k-- > 0;) tot = rbf(tot + vals[k]);
+            if (lane < 8) { idx[lane] = wins[7 - lane]; wts[lane] = rbf(vals[7 - lane] / tot); }
         }""", DEVICE)
 
 
@@ -209,8 +209,8 @@ MOE_COMBINE = OpDef(
         const float sg = sigmoid_bf(float(sgl[0]));
         for (uint c = tg * TPG + tid; c < N; c += G * TPG) {
             float m = 0.0f;
-            for (uint j = 0; j < K; j++) m += rbf(float(ys[j * N + c]) * wts[j]);
-            const float y = rbf(m);
+            for (uint j = 0; j < K; j++) m = rbf(m + rbf(float(ys[j * N + c]) * wts[j]));
+            const float y = m;
             const float sy = rbf(sg * float(sh[c]));
             h[c] = bfloat16_t(float(h[c]) + rbf(y + sy));
         }""", DEVICE)

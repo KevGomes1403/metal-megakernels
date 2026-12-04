@@ -1,6 +1,6 @@
 .venv/
 third_party/
-models/
+/models/
 __pycache__/
 *.gputrace
 results/raw/

@@ -68,6 +68,19 @@ CASES
 """
 
 
+# the 16-bit helpers every op builds on, and their float16 forms (see Graph.fp16)
+FP16_HELPERS = (("return as_type<float>(w << 16);", "return float(as_type<half2>(w).x);"),
+                ("return as_type<float>(w & 0xffff0000u);", "return float(as_type<half2>(w).y);"))
+
+
+def to_fp16(src):
+    """Specialize kernel text written against bfloat16 for float16: the type name (so rbf rounds to half) and the two packed-word unpackers."""
+    for a, b in FP16_HELPERS:
+        src = src.replace(a, b)
+    assert "<< 16);" not in src or "bf_lo" not in src, "an op unpacks bfloat16 words by hand: use bf_lo / bf_hi"
+    return src.replace("bfloat16_t", "half")
+
+
 # ------------------------------------------------------------------ passes
 def plan_memory(g):
     """Assign arena offsets to 'act' tensors. A tensor first *read* before it is written (loop-carried)
@@ -198,6 +211,12 @@ class Compiled:
         return t.array
 
     def build_table(self):
+        # buffers reached only through the pointer table are not bound to the dispatch: they must be resident through MLX's residency
+        # set, which needs a wired limit. Without it a program can silently read garbage, so the runtime guarantees it.
+        global _wired
+        if not _wired:
+            mx.set_wired_limit(min(26 << 30, mx.device_info()["max_recommended_working_set_size"]))
+            _wired = True
         arena = self._bases()
         bases = {}
         for key, _ in self.entries:
@@ -233,6 +252,8 @@ class Compiled:
         if compile_only:
             w[0, 0] = 0
         nins = w.shape[0]
+        if self.g.tickets is not None:
+            np.array(self.g.tickets.array, copy=False)[:] = 0
         out = self.kernel()(inputs=[mx.array(w.reshape(-1)), self.table],
                             template=[("TPG", self.g.TPG), ("NINS", nins), ("TGMEM", self.g.tgmem)],
                             grid=(self.g.G * self.g.TPG, 1, 1), threadgroup=(self.g.TPG, 1, 1),
@@ -261,6 +282,7 @@ class Compiled:
 
 
 _getaddr = None
+_wired = False
 
 
 def _addresses(arrays):
@@ -275,7 +297,47 @@ def _addresses(arrays):
     return np.array(t).tolist()
 
 
+def schedule_levels(g):
+    """Reorder instructions by dependency depth (ASAP levels) so independent chains share barrier windows.
+    Dependencies are RAW / WAR / WAW on overlapping element ranges of the same tensor (logical, before memory planning, so arena aliasing
+    cannot create false ones: the planner runs afterwards on the final order). Stable within a level; loop instructions are fences (only
+    instructions between two loops are reordered). A level holds mutually independent instructions, which derive_barriers then merges into
+    one window. Example: the draft net's KV-fill step and the target's verify pass of one speculation round advance in lockstep."""
+    out, seg = [], []
+
+    def flush():
+        acc = {}   # tensor id -> [(lo, hi, level, is_write)]
+        lv = []
+        for ins in seg:
+            regs = []
+            for nm, r in ins.bufs.items():
+                mode = next(b[2] for b in ins.op.bufs if b[0] == nm)
+                regs.append((r.t.id, r.off, r.off + r.n, "w" in mode, "r" in mode))
+            level = 0
+            for tid, lo, hi, w, rd in regs:
+                for plo, phi, plv, pw in acc.get(tid, ()):
+                    if plo < hi and lo < phi and (pw or w):   # RAW (we read a write), WAR / WAW (we write)
+                        level = max(level, plv + 1)
+            for tid, lo, hi, w, rd in regs:
+                acc.setdefault(tid, []).append((lo, hi, level, w))
+            lv.append(level)
+        order = sorted(range(len(seg)), key=lambda i: (lv[i], i))
+        out.extend(seg[i] for i in order)
+        seg.clear()
+
+    for ins in g.insts:
+        if ins.kind == "loop":
+            flush()
+            out.append(ins)
+        else:
+            seg.append(ins)
+    flush()
+    g.insts = out
+
+
 def compile_graph(g: Graph):
+    if g.schedule == "levels":
+        schedule_levels(g)
     plan_memory(g)
     derive_barriers(g)
     # op ids
@@ -325,4 +387,6 @@ def compile_graph(g: Graph):
         op.id = ids[op.name]
     source = SOURCE.replace("CASES", "\n".join(op_case(op, g.knockout) for op in ops))
     header = HEADER + "\n".join(dict.fromkeys(c for op in ops if op.device for c in op.device.split(DEVICE_SEP)))
+    if g.fp16:
+        header, source = to_fp16(header), to_fp16(source)
     return Compiled(g, ops, np.array(words, np.uint32), entries, loop_pc, source, header, stop_entry)

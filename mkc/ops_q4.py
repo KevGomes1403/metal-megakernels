@@ -68,18 +68,18 @@ inline float rms_rn(const device bfloat16_t* x, uint K, float eps, uint lane) {
 """
 
 
-def _rowloop(K, gs, rps, accs, row_body, norm_pre="", dyn=False):
+def _rowloop(K, gs, rps, accs, row_body, norm_pre="", dyn=False, act=None):
     """Common GEMV work distribution: `gs` lanes cooperate on a row (each lane 32 values per step, K / (32 gs) steps),
     `rps` rows per worker; workers = nsg * 32 / gs. Finer workers (gs < 32) cut the last-round imbalance of small N.
     dyn: tickets from the atomic counter ctr[0] instead of a static stride (needs buffers ctr (u32 rw) and st (i32 r))."""
     head = ("""const uint ngr = (n + RPS - 1) / RPS;
-        const uint base = uint(st[2]) * (ngr + G * ACT * WPS);
+        const uint base = loop_i * (ngr + G * ACT * WPS);
         uint nxt = 0;
         if (sgi < ACT) for (uint grp = draw(ctr, base, GS, lane); grp < ngr; grp = nxt) {
             nxt = draw(ctr, base, GS, lane);
             const uint r0 = grp * RPS;""" if dyn else "if (sgi < ACT) for (uint r0 = worker * RPS; r0 < n; r0 += nwork * RPS) {")
     return f"""
-        constexpr uint K = {K}, GS = {gs}, RPS = {rps}, KW = K / 8, KG = K / 64, WPS = 32 / GS, ACT = {ACT};
+        constexpr uint K = {K}, GS = {gs}, RPS = {rps}, KW = K / 8, KG = K / 64, WPS = 32 / GS, ACT = {act or ACT};
         const uint sub = lane % GS, worker = (tg * ACT + sgi) * WPS + lane / GS, nwork = G * ACT * WPS;
         {norm_pre}
         HEADMARK
@@ -105,7 +105,7 @@ def _reduce(var):
     return "".join(f"{var} += simd_shuffle_xor({var}, ushort({o}));" for o in (16, 8, 4, 2, 1))
 
 
-def gemv_q4(K, norm=False, residual=False, rps=1, gs=32, name=None, ablate="", emit_x=False, conv=0, dyn=False, bias=False, act=""):
+def gemv_q4(K, norm=False, residual=False, rps=1, gs=32, name=None, ablate="", emit_x=False, conv=0, dyn=False, bias=False, act="", nact=None):
     """y[r] = W[r] . x  (bf16 out). norm: x is the raw hidden state, normalized on the fly with weight nw.
     residual: y[r] = bf16(y[r] + bf16(dot)) in place (the same element is read and written by the same thread).
     emit_x (norm only): simdgroup 0 also stores the normalized x to `xo` (saves a separate rmsnorm stage for later consumers).
@@ -141,7 +141,7 @@ def gemv_q4(K, norm=False, residual=False, rps=1, gs=32, name=None, ablate="", e
                     + ("                        acc[r] += float(q.x ^ q.y ^ q.z ^ q.w);" if ablate == "wonly" else
                        "                        acc[r] += float(q.x ^ q.y ^ q.z ^ q.w) + float(sc[row * KG + kk / 64]) + float(bi[row * KG + kk / 64]);" if ablate == "nodec" else
                        "                        acc[r] += float(sc[row * KG + kk / 64]) * dotq(q, xv) + float(bi[row * KG + kk / 64]) * sx;"),
-                    norm_pre=f"const float rn = {'rms_rn(x, K, eps, lane)' if norm else '1.0f'};" + xo_blk, dyn=dyn)
+                    norm_pre=f"const float rn = {'rms_rn(x, K, eps, lane)' if norm else '1.0f'};" + xo_blk, dyn=dyn, act=nact)
     xn = "for (int i = 0; i < 32; i++) xv[i] = rbf(float(nw[kk + i]) * rbf(xv[i] * rn));" if norm else ""
     if conv:
         store = f"""{{
@@ -166,10 +166,10 @@ def gemv_q4(K, norm=False, residual=False, rps=1, gs=32, name=None, ablate="", e
             }}"""
     body = body.replace("{XNORM}", xn).replace("{EPILOGUE}", epi)
     nm = name or f"gemv_q4_k{K}{'_n' if norm else ''}{'_r' if residual else ''}{'_xo' if emit_x else ''}{'_cv' if conv else ''}{'_dy' if dyn else ''}{'_b' if bias else ''}{'_' + act if act else ''}_g{gs}r{rps}{ablate}"
-    return OpDef(nm + (f"_a{ACT}" if ACT != 32 else ""), bufs, scalars, body, DEVICE)
+    return OpDef(nm + (f"_a{nact or ACT}" if (nact or ACT) != 32 else ""), bufs, scalars, body, DEVICE)
 
 
-def glu_q4(K, rps=1, gs=32, norm=True, dyn=False):
+def glu_q4(K, rps=1, gs=32, norm=True, dyn=False, nact=None):
     """act[r] = swiglu(bf16(gate_r . xn), bf16(up_r . xn)), xn = rmsnorm(x) * nw. gate and up weights separate."""
     bufs = [("wg", "u32", "r"), ("sg", "bf16", "r"), ("bg", "bf16", "r"),
             ("wu", "u32", "r"), ("su", "bf16", "r"), ("bu", "bf16", "r"),
@@ -181,14 +181,14 @@ def glu_q4(K, rps=1, gs=32, norm=True, dyn=False):
                     "                        const uint4 qu = *(const device uint4*)(wu + size_t(row) * KW + kk / 8);\n"
                     "                        ag[r] += float(sg[row * KG + kk / 64]) * dotq(qg, xv) + float(bg[row * KG + kk / 64]) * sx;\n"
                     "                        au[r] += float(su[row * KG + kk / 64]) * dotq(qu, xv) + float(bu[row * KG + kk / 64]) * sx;",
-                    norm_pre="const float rn = rms_rn(x, K, eps, lane);" if norm else "", dyn=dyn)
+                    norm_pre="const float rn = rms_rn(x, K, eps, lane);" if norm else "", dyn=dyn, act=nact)
     xn = "for (int i = 0; i < 32; i++) xv[i] = rbf(float(nw[kk + i]) * rbf(xv[i] * rn));" if norm else ""
     epi = f"""for (uint r = 0; r < RPS; r++) {{
                 {redg}
                 if (sub == 0 && r0 + r < n) y[r0 + r] = bfloat16_t(swiglu_bf(rbf(ag[r]), rbf(au[r])));
             }}"""
     body = body.replace("{XNORM}", xn).replace("{EPILOGUE}", epi)
-    return OpDef(f"glu_q4_k{K}_g{gs}r{rps}{'' if norm else '_nn'}{'_dy' if dyn else ''}{f'_a{ACT}' if ACT != 32 else ''}", bufs, [("n", "u")] + ([("eps", "f")] if norm else []), body, DEVICE)
+    return OpDef(f"glu_q4_k{K}_g{gs}r{rps}{'' if norm else '_nn'}{'_dy' if dyn else ''}{f'_a{nact or ACT}' if (nact or ACT) != 32 else ''}", bufs, [("n", "u")] + ([("eps", "f")] if norm else []), body, DEVICE)
 
 
 def embed_q4(D):
@@ -204,7 +204,17 @@ def embed_q4(D):
     return OpDef(f"embed_q4_d{D}", bufs, [], body)
 
 
-def lmhead_q4(K, rps=1, gs=32, dyn=False):
+def embed_raw(D):
+    """out[d] = emb[token, d] for a checkpoint with an unquantized (16-bit) embedding table."""
+    bufs = [("w", "bf16", "r"), ("st", "i32", "r"), ("y", "bf16", "w")]
+    body = f"""
+        constexpr uint D = {D};
+        const uint token = uint(st[1]);
+        for (uint d = tg * TPG + tid; d < D; d += G * TPG) y[d] = w[size_t(token) * D + d];"""
+    return OpDef(f"embed_raw_d{D}", bufs, [], body)
+
+
+def lmhead_q4(K, rps=1, gs=32, dyn=False, nact=None):
     """Per worker best (bf16 logit, lowest index) over its rows of norm(x) @ W^T: part[2 * worker] = (value, index).
     Workers = nsg * 32 / gs (the argmax instruction scans that many partials)."""
     bufs = [("w", "u32", "r"), ("sc", "bf16", "r"), ("bi", "bf16", "r"), ("x", "bf16", "r"), ("nw", "bf16", "r"),
@@ -213,7 +223,7 @@ def lmhead_q4(K, rps=1, gs=32, dyn=False):
     body = _rowloop(K, gs, rps, "float acc[RPS]; for (uint r = 0; r < RPS; r++) acc[r] = 0.0f;",
                     "const uint4 q = *(const device uint4*)(w + size_t(row) * KW + kk / 8);\n"
                     "                        acc[r] += float(sc[row * KG + kk / 64]) * dotq(q, xv) + float(bi[row * KG + kk / 64]) * sx;",
-                    norm_pre="const float rn = rms_rn(x, K, eps, lane);\n        float best = -INFINITY;\n        uint best_i = 0xffffffffu;", dyn=dyn)
+                    norm_pre="const float rn = rms_rn(x, K, eps, lane);\n        float best = -INFINITY;\n        uint best_i = 0xffffffffu;", dyn=dyn, act=nact)
     xn = "for (int i = 0; i < 32; i++) xv[i] = rbf(float(nw[kk + i]) * rbf(xv[i] * rn));"
     epi = f"""for (uint r = 0; r < RPS; r++) {{
                 {red}
@@ -223,7 +233,7 @@ def lmhead_q4(K, rps=1, gs=32, dyn=False):
     body = body.replace("{XNORM}", xn).replace("{EPILOGUE}", epi)
     body += """
         if (sub == 0 && sgi < ACT) { part[2 * worker] = best; part[2 * worker + 1] = as_type<float>(best_i); }"""
-    return OpDef(f"lmhead_q4_k{K}_g{gs}r{rps}{'_dy' if dyn else ''}{f'_a{ACT}' if ACT != 32 else ''}", bufs, [("n", "u"), ("eps", "f")], body, DEVICE)
+    return OpDef(f"lmhead_q4_k{K}_g{gs}r{rps}{'_dy' if dyn else ''}{f'_a{nact or ACT}' if (nact or ACT) != 32 else ''}", bufs, [("n", "u"), ("eps", "f")], body, DEVICE)
 
 
 # argmax over the partials (lowest index among equal maxima), then the decode step bookkeeping:

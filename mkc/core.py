@@ -98,16 +98,24 @@ class Inst:
 
 # ------------------------------------------------------------------ graph
 class Graph:
-    def __init__(self, name="prog", G=10, TPG=1024, tgmem=31744, barriers="derive", reuse=True, knockout=(), dup=()):
+    def __init__(self, name="prog", G=10, TPG=1024, tgmem=31744, barriers="derive", reuse=True, knockout=(), dup=(), schedule="none", fp16=False):
+        # fp16: the model's 16-bit format is float16, not bfloat16 (stock MLX keeps weights AND activations in the checkpoint's format).
+        # Ops are written once against "bf16": tensors declared bf16 are stored as f16 and codegen specializes the whole kernel.
+        self.fp16 = fp16
+        self.schedule = schedule   # "levels": reorder independent instructions by dependency depth (passes.schedule_levels)
         self.name, self.G, self.TPG, self.tgmem = name, G, TPG, tgmem
         self.knockout = tuple(knockout)   # op-name prefixes whose bodies are emptied (profiling: knock out one op class at a time)
         self.dup = tuple(dup)   # profiling: emit instructions of these (idempotent!) op classes twice; the marginal time is the op's true cost
         assert G * TPG <= 10 * 1024, "keep <= 1024 threads per GPU core: larger grids may not be co-resident"
         self.barriers, self.reuse = barriers, reuse   # 'derive' | 'all' (conservative oracle) | 'none' (timing only: wrong results)
         self.tensors, self.insts = [], []
+        self.tickets, self.n_tickets = None, 0   # work-ticket counters of dynamically distributed ops (one word per instruction)
 
     def tensor(self, name, shape, dtype, kind="act", array=None, init=None):
         shape = tuple(shape) if not isinstance(shape, int) else (shape,)
+        if self.fp16 and dtype == "bf16":
+            assert array is None or array.dtype == mx.float16, (name, array.dtype, "a bf16 array in an fp16 graph")
+            dtype = "f16"
         if kind != "act" and array is None:
             array = mx.zeros(shape, DT[dtype][2]) if init is None else init
         t = Tensor(name, shape, dtype, kind, array, len(self.tensors))
@@ -122,9 +130,19 @@ class Graph:
         assert dt, (name, array.dtype)
         return self.tensor(name, array.shape, dt, kind, array)
 
+    def ticket(self):
+        """A fresh ticket counter (u32, zeroed before every launch). Ops number tickets from the interpreter's loop counter `loop_i`."""
+        if self.tickets is None:
+            self.tickets = self.tensor("tickets", (8192,), "u32", "state")
+        assert self.n_tickets < 8192
+        self.n_tickets += 1
+        return self.tickets.view(self.n_tickets - 1, 1)
+
     def emit(self, op, note="", **kw):
         bufs, scalars = {}, {}
         names = {b[0] for b in op.bufs}
+        if "ctr" in names and "ctr" not in kw:   # compiler-supplied ticket counter
+            kw["ctr"] = self.ticket()
         for k, v in kw.items():
             if k in names:
                 bufs[k] = _region(v)
@@ -134,7 +152,8 @@ class Graph:
         assert set(bufs) == names, f"{op.name}: missing buffers {names - set(bufs)}"
         assert set(scalars) == {s[0] for s in op.scalars}, f"{op.name}: missing scalars {set(s[0] for s in op.scalars) - set(scalars)}"
         for b in op.bufs:
-            assert DT[bufs[b[0]].t.dtype][0] == DT[b[1]][0], f"{op.name}.{b[0]}: {bufs[b[0]].t.name} is {bufs[b[0]].t.dtype}, op wants {b[1]}"
+            want = "f16" if self.fp16 and b[1] == "bf16" else b[1]
+            assert DT[bufs[b[0]].t.dtype][0] == DT[want][0], f"{op.name}.{b[0]}: {bufs[b[0]].t.name} is {bufs[b[0]].t.dtype}, op wants {want}"
         self.insts.append(Inst(op, bufs, scalars, note=note))
         if any(op.name.startswith(d) for d in self.dup):
             self.insts.append(Inst(op, bufs, scalars, note=note + " (dup)"))
