@@ -3,7 +3,7 @@
 A stuck GPU workload from a dead process (see memory: metal-persistent-kernel-hang) shows
 as high idle utilization and ~4 GB/s copies instead of ~120.
 
-    third_party/mlx-lm-inkling/.venv/bin/python -m bench.gpu_health
+    uv run python -m bench.gpu_health
 """
 
 import re

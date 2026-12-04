@@ -1,7 +1,7 @@
 """mkc core: typed op definitions, a program graph, passes (memory plan, barrier derivation), codegen, runtime.
 
-A program is a list of instructions run by one persistent Metal kernel (an interpreter; see
-docs/megakernel_compiler_plan.md). Every instruction names its buffers and scalar arguments by
+A program is a list of instructions run by one persistent Metal kernel (an interpreter; see the
+"How it works" section of README.md). Every instruction names its buffers and scalar arguments by
 the op's signature; the compiler lays the words out, derives the grid barriers from read/write
 footprints, plans activation memory in one arena, and launches the kernel with the safety words.
 

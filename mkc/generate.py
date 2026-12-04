@@ -94,10 +94,13 @@ class Engine:
             seg = det.last_segment   # read once: the property consumes the pending text
             if seg:
                 yield seg
+        accepted = []   # speculation: rounds by number of accepted drafts, over all launches (each launch counts from zero)
         while not done and len(out) < max_tokens:
             want = min(chunk, max_tokens - len(out))
             spec = self.draft is not None or self.ngram   # a speculative round may pass the chunk: its extra tokens are valid output, keep them
             new = dec.run(out[-1], want, overshoot=True)[: max_tokens - len(out)] if spec else dec.run(out[-1], want)
+            if spec:
+                accepted = [a + b for a, b in zip(accepted or [0] * dec.T, dec.accept_histogram())]
             for t in new:
                 if t in self.eos:
                     done = True
@@ -112,20 +115,19 @@ class Engine:
         if seg:
             yield seg
         if stats is not None:
-            hist = getattr(dec, "accept_histogram", None)
-            stats.update(accept_hist=hist() if hist else None, prompt_tokens=len(ids), new_tokens=len(out), prefill_s=t1 - t0, setup_s=t2 - t1, decode_s=time.perf_counter() - t2)
+            stats.update(accept_hist=accepted or None, prompt_tokens=len(ids), new_tokens=len(out), prefill_s=t1 - t0, setup_s=t2 - t1, decode_s=time.perf_counter() - t2)
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("arch", help="qwen3 | qwen35 | gptoss | nemotron | glm")
+    ap.add_argument("arch", help="qwen3 | qwen2 | llama | qwen3moe | qwen35 | gptoss | nemotron | glm")
     ap.add_argument("prompt")
     ap.add_argument("--model", default=None, help="model directory (default: the arch's model under models/mlx)")
     ap.add_argument("--max-tokens", type=int, default=128)
     ap.add_argument("--raw", action="store_true", help="no chat template")
     ap.add_argument("--chunk", type=int, default=16, help="tokens per megakernel launch (EOS is checked between launches)")
     ap.add_argument("--knobs", default="", help="k=v,... overrides for the architecture's tuning knobs")
-    ap.add_argument("--draft", default=None, help="speculative decoding with this small model (qwen3 arch; e.g. models/mlx/Qwen3-0.6B-4bit)")
+    ap.add_argument("--draft", default=None, help="speculative decoding with this small model (dense and qwen3moe targets; e.g. models/mlx/Qwen3-0.6B-4bit)")
     ap.add_argument("--ngram", action="store_true", help="speculative decoding with the in-kernel n-gram (prompt lookup) drafter")
     ap.add_argument("--k", type=int, default=2, help="drafts per round (verify rows = k + 1, max 5)")
     a = ap.parse_args()
