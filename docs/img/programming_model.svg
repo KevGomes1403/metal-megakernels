@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 452" width="920" height="452" role="img" aria-label="mkc programming model: a graph of typed ops is compiled into an instruction stream run by one persistent Metal kernel">
+<title>mkc programming model: a graph of typed ops is compiled into an instruction stream run by one persistent Metal kernel</title>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1f2328"/></marker><marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1a7f37"/></marker></defs>
+<rect x="0.5" y="0.5" width="919" height="451" rx="10" fill="#ffffff" stroke="#d0d7de"/>
+<text x="24" y="34" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="15" fill="#1f2328" text-anchor="start" font-weight='600' xml:space="preserve">1. You describe the program</text>
+<rect x="24" y="48" width="250" height="168" rx="7" fill="#f6f8fa" stroke="#8c959f" stroke-width="1.2"/>
+<text x="38" y="72" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11.5" fill="#1f2328" text-anchor="start" xml:space="preserve">g = Graph()</text>
+<text x="38" y="93" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11.5" fill="#1f2328" text-anchor="start" xml:space="preserve">x = g.external(&quot;x&quot;, weights)</text>
+<text x="38" y="114" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11.5" fill="#1f2328" text-anchor="start" xml:space="preserve">y = g.tensor(&quot;y&quot;, n)</text>
+<text x="38" y="135" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11.5" fill="#1f2328" text-anchor="start" xml:space="preserve">g.emit(MATVEC, w=x, ..., y=y)</text>
+<text x="38" y="156" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11.5" fill="#1f2328" text-anchor="start" xml:space="preserve">g.emit(NORM, x=y, ...)</text>
+<text x="38" y="177" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11.5" fill="#1f2328" text-anchor="start" xml:space="preserve">g.loop(n_tokens)</text>
+<text x="38" y="198" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11.5" fill="#1f2328" text-anchor="start" xml:space="preserve">prog = g.compile()</text>
+<text x="24" y="236" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12.5" fill="#59636e" text-anchor="start" xml:space="preserve">An OpDef is a Metal body plus typed</text>
+<text x="24" y="253" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12.5" fill="#59636e" text-anchor="start" xml:space="preserve">buffers marked read or write.</text>
+<text x="322" y="34" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="15" fill="#1f2328" text-anchor="start" font-weight='600' xml:space="preserve">2. The compiler plans it</text>
+<rect x="322" y="48" width="246" height="42" rx="7" fill="#ddf4ff" stroke="#0969da" stroke-width="1.2"/>
+<text x="334" y="65" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="13" fill="#1f2328" text-anchor="start" font-weight='600' xml:space="preserve">schedule</text>
+<text x="334" y="81" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11.5" fill="#59636e" text-anchor="start" xml:space="preserve">reorder independent ops (optional)</text>
+<rect x="322" y="100" width="246" height="42" rx="7" fill="#ddf4ff" stroke="#0969da" stroke-width="1.2"/>
+<text x="334" y="117" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="13" fill="#1f2328" text-anchor="start" font-weight='600' xml:space="preserve">memory plan</text>
+<text x="334" y="133" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11.5" fill="#59636e" text-anchor="start" xml:space="preserve">activations share one arena</text>
+<line x1="445" y1="90" x2="445" y2="99" stroke="#1f2328" stroke-width="1.3" marker-end="url(#a)"/>
+<rect x="322" y="152" width="246" height="42" rx="7" fill="#ddf4ff" stroke="#0969da" stroke-width="1.2"/>
+<text x="334" y="169" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="13" fill="#1f2328" text-anchor="start" font-weight='600' xml:space="preserve">barriers</text>
+<text x="334" y="185" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11.5" fill="#59636e" text-anchor="start" xml:space="preserve">derived from byte-range conflicts</text>
+<line x1="445" y1="142" x2="445" y2="151" stroke="#1f2328" stroke-width="1.3" marker-end="url(#a)"/>
+<rect x="322" y="204" width="246" height="42" rx="7" fill="#ddf4ff" stroke="#0969da" stroke-width="1.2"/>
+<text x="334" y="221" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="13" fill="#1f2328" text-anchor="start" font-weight='600' xml:space="preserve">encode</text>
+<text x="334" y="237" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11.5" fill="#59636e" text-anchor="start" xml:space="preserve">instruction stream + pointer table</text>
+<line x1="445" y1="194" x2="445" y2="203" stroke="#1f2328" stroke-width="1.3" marker-end="url(#a)"/>
+<rect x="322" y="256" width="246" height="42" rx="7" fill="#ddf4ff" stroke="#0969da" stroke-width="1.2"/>
+<text x="334" y="273" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="13" fill="#1f2328" text-anchor="start" font-weight='600' xml:space="preserve">codegen</text>
+<text x="334" y="289" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11.5" fill="#59636e" text-anchor="start" xml:space="preserve">one Metal kernel, one case per op</text>
+<line x1="445" y1="246" x2="445" y2="255" stroke="#1f2328" stroke-width="1.3" marker-end="url(#a)"/>
+<line x1="278" y1="132" x2="318" y2="132" stroke="#1f2328" stroke-width="1.3" marker-end="url(#a)"/>
+<text x="616" y="34" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="15" fill="#1f2328" text-anchor="start" font-weight='600' xml:space="preserve">3. One dispatch runs it all</text>
+<rect x="616" y="48" width="280" height="292" rx="9" fill="#dafbe1" stroke="#1a7f37" stroke-width="1.2"/>
+<text x="630" y="70" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12.5" fill="#1f2328" text-anchor="start" font-weight='600' xml:space="preserve">persistent kernel: 10 threadgroups</text>
+<text x="630" y="87" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12.5" fill="#1f2328" text-anchor="start" font-weight='600' xml:space="preserve">x 1024 threads (one per GPU core)</text>
+<rect x="644" y="104" width="222" height="36" rx="7" fill="#ffffff" stroke="#8c959f" stroke-width="1.2"/>
+<text x="755" y="127" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11.5" fill="#1f2328" text-anchor="middle" xml:space="preserve">fetch instruction pc</text>
+<rect x="644" y="156" width="222" height="36" rx="7" fill="#ffffff" stroke="#0969da" stroke-width="1.2"/>
+<text x="755" y="179" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11.5" fill="#1f2328" text-anchor="middle" xml:space="preserve">switch (op): all threads run the body</text>
+<line x1="755" y1="140" x2="755" y2="155" stroke="#1f2328" stroke-width="1.3" marker-end="url(#a)"/>
+<rect x="644" y="208" width="222" height="36" rx="7" fill="#ffffff" stroke="#8250df" stroke-width="1.2"/>
+<text x="755" y="231" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11.5" fill="#1f2328" text-anchor="middle" xml:space="preserve">grid barrier, if the next op conflicts</text>
+<line x1="755" y1="192" x2="755" y2="207" stroke="#1f2328" stroke-width="1.3" marker-end="url(#a)"/>
+<rect x="644" y="260" width="222" height="36" rx="7" fill="#ffffff" stroke="#8c959f" stroke-width="1.2"/>
+<text x="755" y="283" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11.5" fill="#1f2328" text-anchor="middle" xml:space="preserve">loop op: token count reached?</text>
+<line x1="755" y1="244" x2="755" y2="259" stroke="#1f2328" stroke-width="1.3" marker-end="url(#a)"/>
+<path d="M 866 278 C 892 270, 892 130, 869 122" fill="none" stroke="#1a7f37" stroke-width="1.6" marker-end="url(#g)"/>
+<text x="755" y="327" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11.5" fill="#1a7f37" text-anchor="middle" xml:space="preserve">no: next instruction, next token</text>
+<line x1="572" y1="277" x2="612" y2="277" stroke="#1f2328" stroke-width="1.3" marker-end="url(#a)"/>
+<rect x="24" y="364" width="872" height="72" rx="7" fill="#f6f8fa" stroke="#8c959f" stroke-width="1.2"/>
+<text x="38" y="388" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="13" fill="#1f2328" text-anchor="start" font-weight='600' xml:space="preserve">Stock MLX</text>
+<rect x="170" y="374" width="70" height="20" rx="4" fill="#ffffff" stroke="#8c959f" stroke-width="1.2"/>
+<text x="205" y="388" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11" fill="#59636e" text-anchor="middle" xml:space="preserve">dispatch</text>
+<rect x="248" y="374" width="70" height="20" rx="4" fill="#ffffff" stroke="#8c959f" stroke-width="1.2"/>
+<text x="283" y="388" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11" fill="#59636e" text-anchor="middle" xml:space="preserve">dispatch</text>
+<rect x="326" y="374" width="70" height="20" rx="4" fill="#ffffff" stroke="#8c959f" stroke-width="1.2"/>
+<text x="361" y="388" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11" fill="#59636e" text-anchor="middle" xml:space="preserve">dispatch</text>
+<rect x="404" y="374" width="70" height="20" rx="4" fill="#ffffff" stroke="#8c959f" stroke-width="1.2"/>
+<text x="439" y="388" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11" fill="#59636e" text-anchor="middle" xml:space="preserve">...</text>
+<text x="492" y="388" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#59636e" text-anchor="start" xml:space="preserve">one per op; the CPU builds a new graph every token</text>
+<text x="38" y="420" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="13" fill="#1f2328" text-anchor="start" font-weight='600' xml:space="preserve">mkc</text>
+<rect x="170" y="406" width="304" height="20" rx="4" fill="#dafbe1" stroke="#1a7f37" stroke-width="1.2"/>
+<text x="322" y="420" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11.5" fill="#1f2328" text-anchor="middle" xml:space="preserve">one dispatch: many tokens</text>
+<text x="492" y="420" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#59636e" text-anchor="start" xml:space="preserve">the token loop, argmax and KV updates stay on the GPU</text>
+</svg>

@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 664" width="920" height="664" role="img" aria-label="One decode step of a dense transformer as mkc instructions, and how a mixture-of-experts layer differs">
+<title>One decode step of a dense transformer as mkc instructions, and how a mixture-of-experts layer differs</title>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1f2328"/></marker><marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1a7f37"/></marker></defs>
+<rect x="0.5" y="0.5" width="919" height="663" rx="10" fill="#ffffff" stroke="#d0d7de"/>
+<text x="24" y="34" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="15" fill="#1f2328" text-anchor="start" font-weight='600' xml:space="preserve">One decode step of a dense transformer (Qwen, Llama)</text>
+<text x="24" y="53" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12.5" fill="#59636e" text-anchor="start" xml:space="preserve">Each box is one instruction; the text inside is everything fused into it.</text>
+<rect x="70" y="68" width="470" height="34" rx="7" fill="#f6f8fa" stroke="#8c959f" stroke-width="1.2"/>
+<text x="82" y="90" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12" fill="#1f2328" text-anchor="start" font-weight='600' xml:space="preserve">embed</text>
+<text x="188" y="90" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12.5" fill="#1f2328" text-anchor="start" xml:space="preserve">dequantize the current token&#x27;s embedding row</text>
+<line x1="76" y1="108" x2="534" y2="108" stroke="#8c959f" stroke-width="2.5"/>
+<rect x="40" y="116" width="530" height="394" rx="10" fill="none" stroke="#1f2328" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text transform="rotate(-90 60 316)" x="60" y="316" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="13" fill="#1f2328" text-anchor="middle" font-weight='600' xml:space="preserve">x L layers</text>
+<rect x="70" y="126" width="152" height="62" rx="7" fill="#ddf4ff" stroke="#0969da" stroke-width="1.2"/>
+<text x="146" y="144" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#1f2328" text-anchor="middle" font-weight='600' xml:space="preserve">q projection</text>
+<text x="146" y="162" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11.5" fill="#1f2328" text-anchor="middle" xml:space="preserve">RMSNorm +</text>
+<text x="146" y="178" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11.5" fill="#1f2328" text-anchor="middle" xml:space="preserve">4-bit matvec</text>
+<rect x="229" y="126" width="152" height="62" rx="7" fill="#ddf4ff" stroke="#0969da" stroke-width="1.2"/>
+<text x="305" y="144" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#1f2328" text-anchor="middle" font-weight='600' xml:space="preserve">k projection</text>
+<text x="305" y="162" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11.5" fill="#1f2328" text-anchor="middle" xml:space="preserve">RMSNorm +</text>
+<text x="305" y="178" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11.5" fill="#1f2328" text-anchor="middle" xml:space="preserve">4-bit matvec</text>
+<rect x="388" y="126" width="152" height="62" rx="7" fill="#ddf4ff" stroke="#0969da" stroke-width="1.2"/>
+<text x="464" y="144" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#1f2328" text-anchor="middle" font-weight='600' xml:space="preserve">v projection</text>
+<text x="464" y="162" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11.5" fill="#1f2328" text-anchor="middle" xml:space="preserve">RMSNorm +</text>
+<text x="464" y="178" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11.5" fill="#1f2328" text-anchor="middle" xml:space="preserve">4-bit matvec</text>
+<line x1="76" y1="196" x2="534" y2="196" stroke="#8c959f" stroke-width="2.5"/>
+<rect x="70" y="204" width="470" height="34" rx="7" fill="#fbefff" stroke="#8250df" stroke-width="1.2"/>
+<text x="82" y="226" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12" fill="#1f2328" text-anchor="start" font-weight='600' xml:space="preserve">qkv_post</text>
+<text x="188" y="226" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12.5" fill="#1f2328" text-anchor="start" xml:space="preserve">QK-norm, RoPE, append K and V to the cache</text>
+<rect x="70" y="248" width="470" height="34" rx="7" fill="#fbefff" stroke="#8250df" stroke-width="1.2"/>
+<text x="82" y="270" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12" fill="#1f2328" text-anchor="start" font-weight='600' xml:space="preserve">attn_p1</text>
+<text x="188" y="270" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12.5" fill="#1f2328" text-anchor="start" xml:space="preserve">scores and partial softmax per KV chunk</text>
+<rect x="70" y="292" width="470" height="34" rx="7" fill="#fbefff" stroke="#8250df" stroke-width="1.2"/>
+<text x="82" y="314" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12" fill="#1f2328" text-anchor="start" font-weight='600' xml:space="preserve">attn_p2</text>
+<text x="188" y="314" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12.5" fill="#1f2328" text-anchor="start" xml:space="preserve">merge the chunks into the attention output</text>
+<rect x="70" y="336" width="470" height="34" rx="7" fill="#ddf4ff" stroke="#0969da" stroke-width="1.2"/>
+<text x="82" y="358" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12" fill="#1f2328" text-anchor="start" font-weight='600' xml:space="preserve">o_proj</text>
+<text x="188" y="358" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12.5" fill="#1f2328" text-anchor="start" xml:space="preserve">4-bit matvec + residual add</text>
+<rect x="70" y="380" width="470" height="34" rx="7" fill="#ddf4ff" stroke="#0969da" stroke-width="1.2"/>
+<text x="82" y="402" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12" fill="#1f2328" text-anchor="start" font-weight='600' xml:space="preserve">glu</text>
+<text x="188" y="402" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12.5" fill="#1f2328" text-anchor="start" xml:space="preserve">RMSNorm + gate and up matvecs + SwiGLU</text>
+<rect x="70" y="424" width="470" height="34" rx="7" fill="#ddf4ff" stroke="#0969da" stroke-width="1.2"/>
+<text x="82" y="446" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12" fill="#1f2328" text-anchor="start" font-weight='600' xml:space="preserve">down</text>
+<text x="188" y="446" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12.5" fill="#1f2328" text-anchor="start" xml:space="preserve">4-bit matvec + residual add</text>
+<line x1="76" y1="243" x2="534" y2="243" stroke="#8c959f" stroke-width="2.5"/>
+<line x1="76" y1="287" x2="534" y2="287" stroke="#8c959f" stroke-width="2.5"/>
+<line x1="76" y1="331" x2="534" y2="331" stroke="#8c959f" stroke-width="2.5"/>
+<line x1="76" y1="375" x2="534" y2="375" stroke="#8c959f" stroke-width="2.5"/>
+<line x1="76" y1="419" x2="534" y2="419" stroke="#8c959f" stroke-width="2.5"/>
+<line x1="76" y1="463" x2="534" y2="463" stroke="#8c959f" stroke-width="2.5"/>
+<text x="305.0" y="493" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11.5" fill="#59636e" text-anchor="middle" xml:space="preserve">grey bar = grid barrier; q, k and v are independent, so they share one window</text>
+<rect x="70" y="522" width="470" height="34" rx="7" fill="#ddf4ff" stroke="#0969da" stroke-width="1.2"/>
+<text x="82" y="544" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12" fill="#1f2328" text-anchor="start" font-weight='600' xml:space="preserve">lm_head</text>
+<text x="188" y="544" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12.5" fill="#1f2328" text-anchor="start" xml:space="preserve">final RMSNorm + 4-bit matvec over the vocabulary</text>
+<line x1="76" y1="562" x2="534" y2="562" stroke="#8c959f" stroke-width="2.5"/>
+<rect x="70" y="570" width="470" height="34" rx="7" fill="#dafbe1" stroke="#1a7f37" stroke-width="1.2"/>
+<text x="82" y="592" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12" fill="#1f2328" text-anchor="start" font-weight='600' xml:space="preserve">argmax</text>
+<text x="188" y="592" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12.5" fill="#1f2328" text-anchor="start" xml:space="preserve">pick the token, write it out, advance the position</text>
+<path d="M 70 587 L 22 587 L 22 85 L 67 85" fill="none" stroke="#1a7f37" stroke-width="1.6" marker-end="url(#g)"/>
+<text x="70" y="632" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12.5" fill="#1a7f37" text-anchor="start" xml:space="preserve">The green loop is on the GPU: the next token starts without returning to the CPU.</text>
+<text x="70" y="650" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12.5" fill="#59636e" text-anchor="start" xml:space="preserve">Qwen3-8B: 327 instructions and 255 barriers per token.</text>
+<text x="602" y="135" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="13.5" fill="#1f2328" text-anchor="start" font-weight='600' xml:space="preserve">Mixture-of-experts layer (Qwen3-MoE)</text>
+<text x="602" y="153" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12.5" fill="#59636e" text-anchor="start" xml:space="preserve">glu and down are replaced by:</text>
+<rect x="602" y="166" width="292" height="44" rx="7" fill="#ddf4ff" stroke="#0969da" stroke-width="1.2"/>
+<text x="614" y="184" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12" fill="#1f2328" text-anchor="start" font-weight='600' xml:space="preserve">router</text>
+<text x="614" y="201" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#1f2328" text-anchor="start" xml:space="preserve">RMSNorm + matvec to expert logits</text>
+<rect x="602" y="224" width="292" height="44" rx="7" fill="#f6f8fa" stroke="#8c959f" stroke-width="1.2"/>
+<text x="614" y="242" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12" fill="#1f2328" text-anchor="start" font-weight='600' xml:space="preserve">route</text>
+<text x="614" y="259" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#1f2328" text-anchor="start" xml:space="preserve">softmax, top 8, renormalize</text>
+<line x1="748" y1="210" x2="748" y2="223" stroke="#1f2328" stroke-width="1.3" marker-end="url(#a)"/>
+<rect x="602" y="282" width="292" height="44" rx="7" fill="#f6f8fa" stroke="#8c959f" stroke-width="1.2"/>
+<text x="614" y="300" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12" fill="#1f2328" text-anchor="start" font-weight='600' xml:space="preserve">plan</text>
+<text x="614" y="317" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#1f2328" text-anchor="start" xml:space="preserve">list the distinct experts to read</text>
+<line x1="748" y1="268" x2="748" y2="281" stroke="#1f2328" stroke-width="1.3" marker-end="url(#a)"/>
+<rect x="602" y="340" width="292" height="44" rx="7" fill="#fff1e5" stroke="#bc4c00" stroke-width="1.2"/>
+<text x="614" y="358" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12" fill="#1f2328" text-anchor="start" font-weight='600' xml:space="preserve">experts: up</text>
+<text x="614" y="375" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#1f2328" text-anchor="start" xml:space="preserve">gate and up matvecs + SwiGLU</text>
+<line x1="748" y1="326" x2="748" y2="339" stroke="#1f2328" stroke-width="1.3" marker-end="url(#a)"/>
+<rect x="602" y="398" width="292" height="44" rx="7" fill="#fff1e5" stroke="#bc4c00" stroke-width="1.2"/>
+<text x="614" y="416" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12" fill="#1f2328" text-anchor="start" font-weight='600' xml:space="preserve">experts: down</text>
+<text x="614" y="433" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#1f2328" text-anchor="start" xml:space="preserve">down matvecs</text>
+<line x1="748" y1="384" x2="748" y2="397" stroke="#1f2328" stroke-width="1.3" marker-end="url(#a)"/>
+<rect x="602" y="456" width="292" height="44" rx="7" fill="#ddf4ff" stroke="#0969da" stroke-width="1.2"/>
+<text x="614" y="474" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12" fill="#1f2328" text-anchor="start" font-weight='600' xml:space="preserve">combine</text>
+<text x="614" y="491" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#1f2328" text-anchor="start" xml:space="preserve">weighted sum + residual add</text>
+<line x1="748" y1="442" x2="748" y2="455" stroke="#1f2328" stroke-width="1.3" marker-end="url(#a)"/>
+<path d="M 570 419 C 592 419, 580 188, 599 188" fill="none" stroke="#1f2328" stroke-width="1.2" marker-end="url(#a)"/>
+<text x="602" y="530" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#59636e" text-anchor="start" xml:space="preserve">Which weights are read is decided on</text>
+<text x="602" y="546" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#59636e" text-anchor="start" xml:space="preserve">the GPU, per token, from the plan.</text>
+</svg>
