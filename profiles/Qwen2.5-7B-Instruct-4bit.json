@@ -1,0 +1,34 @@
+{
+ "knobs": {
+  "kb": 4,
+  "qs": 3
+ },
+ "spec": {
+  "Qwen2.5-1.5B-Instruct-4bit": {
+   "chip": "Apple M5",
+   "date": "2026-12-03",
+   "dknobs": {
+    "kb": 2
+   },
+   "k": 3,
+   "round_ms_after": 59.36578125010783,
+   "round_ms_before": 59.55715100026282,
+   "tknobs": {
+    "ch": 16,
+    "kb": 2
+   }
+  }
+ },
+ "tuned": {
+  "chip": "Apple M5",
+  "ctx": [
+   64,
+   512,
+   2000
+  ],
+  "date": "2026-12-03",
+  "ms_after": 32.16073269219507,
+  "ms_before": 33.0444125319363,
+  "stock_ms": 33.26375170079501
+ }
+}

@@ -1,0 +1,242 @@
+{
+ "gptoss-20b": {
+  "corpus": {
+   "tokens": 256,
+   "expert_layers": 24,
+   "shared_mb": 687.101568,
+   "bytes_per_token_mb": 1957.803648,
+   "shared_fraction": 0.35095530070235115,
+   "T": {
+    "2": {
+     "bytes_ratio": 1.3337754787360334,
+     "break_even_tokens": 1.3337754787360334,
+     "max_speedup": 1.4995027513141277
+    },
+    "3": {
+     "bytes_ratio": 1.5937864645641382,
+     "break_even_tokens": 1.5937864645641382,
+     "max_speedup": 1.8823098744413211
+    },
+    "4": {
+     "bytes_ratio": 1.8058544117267745,
+     "break_even_tokens": 1.8058544117267745,
+     "max_speedup": 2.2150179848524796
+    },
+    "5": {
+     "bytes_ratio": 1.9783962505781523,
+     "break_even_tokens": 1.9783962505781523,
+     "max_speedup": 2.5272995733482793
+    }
+   }
+  },
+  "chat": {
+   "tokens": 256,
+   "expert_layers": 24,
+   "shared_mb": 687.101568,
+   "bytes_per_token_mb": 1957.803648,
+   "shared_fraction": 0.35095530070235115,
+   "T": {
+    "2": {
+     "bytes_ratio": 1.3726174102912239,
+     "break_even_tokens": 1.3726174102912239,
+     "max_speedup": 1.4570702549777992
+    },
+    "3": {
+     "bytes_ratio": 1.6427096993619188,
+     "break_even_tokens": 1.6427096993619188,
+     "max_speedup": 1.8262508592755593
+    },
+    "4": {
+     "bytes_ratio": 1.8615982870040675,
+     "break_even_tokens": 1.8615982870040675,
+     "max_speedup": 2.1486912766971513
+    },
+    "5": {
+     "bytes_ratio": 2.042517316687667,
+     "break_even_tokens": 2.042517316687667,
+     "max_speedup": 2.4479596619080115
+    }
+   }
+  }
+ },
+ "qwen35-35b": {
+  "corpus": {
+   "tokens": 256,
+   "expert_layers": 40,
+   "shared_mb": 1092.804736,
+   "bytes_per_token_mb": 1659.035776,
+   "shared_fraction": 0.6586987163319618,
+   "T": {
+    "2": {
+     "bytes_ratio": 1.2185624825744281,
+     "break_even_tokens": 1.2185624825744281,
+     "max_speedup": 1.6412781688261462
+    },
+    "3": {
+     "bytes_ratio": 1.4066767719237923,
+     "break_even_tokens": 1.4066767719237923,
+     "max_speedup": 2.1326861009421196
+    },
+    "4": {
+     "bytes_ratio": 1.5765108170298778,
+     "break_even_tokens": 1.5765108170298778,
+     "max_speedup": 2.537248686650903
+    },
+    "5": {
+     "bytes_ratio": 1.7320751703221342,
+     "break_even_tokens": 1.7320751703221342,
+     "max_speedup": 2.886710741930497
+    }
+   }
+  },
+  "chat": {
+   "tokens": 256,
+   "expert_layers": 40,
+   "shared_mb": 1092.804736,
+   "bytes_per_token_mb": 1659.035776,
+   "shared_fraction": 0.6586987163319618,
+   "T": {
+    "2": {
+     "bytes_ratio": 1.2251250035802512,
+     "break_even_tokens": 1.2251250035802512,
+     "max_speedup": 1.632486476200623
+    },
+    "3": {
+     "bytes_ratio": 1.411598094567234,
+     "break_even_tokens": 1.411598094567234,
+     "max_speedup": 2.1252508143401374
+    },
+    "4": {
+     "bytes_ratio": 1.5778134615043518,
+     "break_even_tokens": 1.5778134615043518,
+     "max_speedup": 2.5351539314325766
+    },
+    "5": {
+     "bytes_ratio": 1.7288289143130395,
+     "break_even_tokens": 1.7288289143130395,
+     "max_speedup": 2.892131175389775
+    }
+   }
+  }
+ },
+ "nemotron-30b": {
+  "corpus": {
+   "tokens": 256,
+   "expert_layers": 23,
+   "shared_mb": 1252.0128,
+   "bytes_per_token_mb": 2026.543872,
+   "shared_fraction": 0.6178069062795005,
+   "T": {
+    "2": {
+     "bytes_ratio": 1.2643420775238203,
+     "break_even_tokens": 1.2643420775238203,
+     "max_speedup": 1.581850383336878
+    },
+    "3": {
+     "bytes_ratio": 1.4951653248068313,
+     "break_even_tokens": 1.4951653248068313,
+     "max_speedup": 2.006467077737766
+    },
+    "4": {
+     "bytes_ratio": 1.7058322876211287,
+     "break_even_tokens": 1.7058322876211287,
+     "max_speedup": 2.3448964057177077
+    },
+    "5": {
+     "bytes_ratio": 1.8974987579247433,
+     "break_even_tokens": 1.8974987579247433,
+     "max_speedup": 2.6350478381700766
+    }
+   }
+  },
+  "chat": {
+   "tokens": 256,
+   "expert_layers": 23,
+   "shared_mb": 1252.0128,
+   "bytes_per_token_mb": 2026.543872,
+   "shared_fraction": 0.6178069062795005,
+   "T": {
+    "2": {
+     "bytes_ratio": 1.2579124579875165,
+     "break_even_tokens": 1.2579124579875165,
+     "max_speedup": 1.589935760076436
+    },
+    "3": {
+     "bytes_ratio": 1.478101186050909,
+     "break_even_tokens": 1.478101186050909,
+     "max_speedup": 2.029631007884648
+    },
+    "4": {
+     "bytes_ratio": 1.6796696739420318,
+     "break_even_tokens": 1.6796696739420318,
+     "max_speedup": 2.3814206221943413
+    },
+    "5": {
+     "bytes_ratio": 1.8647811124219273,
+     "break_even_tokens": 1.8647811124219273,
+     "max_speedup": 2.6812798385254637
+    }
+   }
+  }
+ },
+ "glm47-flash": {
+  "corpus": {
+   "tokens": 256,
+   "expert_layers": 46,
+   "shared_mb": 1045.804032,
+   "bytes_per_token_mb": 2022.552576,
+   "shared_fraction": 0.5170713703118094,
+   "T": {
+    "2": {
+     "bytes_ratio": 1.3144182391243573,
+     "break_even_tokens": 1.3144182391243573,
+     "max_speedup": 1.5215857026849882
+    },
+    "3": {
+     "bytes_ratio": 1.5841311930048232,
+     "break_even_tokens": 1.5841311930048232,
+     "max_speedup": 1.893782543546484
+    },
+    "4": {
+     "bytes_ratio": 1.8258917783712028,
+     "break_even_tokens": 1.8258917783712028,
+     "max_speedup": 2.1907103407674158
+    },
+    "5": {
+     "bytes_ratio": 2.043543695039861,
+     "break_even_tokens": 2.043543695039861,
+     "max_speedup": 2.4467301639481076
+    }
+   }
+  },
+  "chat": {
+   "tokens": 256,
+   "expert_layers": 46,
+   "shared_mb": 1045.804032,
+   "bytes_per_token_mb": 2022.552576,
+   "shared_fraction": 0.5170713703118094,
+   "T": {
+    "2": {
+     "bytes_ratio": 1.3409422604096615,
+     "break_even_tokens": 1.3409422604096615,
+     "max_speedup": 1.4914885294084137
+    },
+    "3": {
+     "bytes_ratio": 1.6208860957735858,
+     "break_even_tokens": 1.6208860957735858,
+     "max_speedup": 1.8508394931774752
+    },
+    "4": {
+     "bytes_ratio": 1.8698255029529498,
+     "break_even_tokens": 1.8698255029529498,
+     "max_speedup": 2.139237053769424
+    },
+    "5": {
+     "bytes_ratio": 2.09150535695571,
+     "break_even_tokens": 2.09150535695571,
+     "max_speedup": 2.3906226122594054
+    }
+   }
+  }
+ }
+}

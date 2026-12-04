@@ -1,0 +1,42 @@
+{
+ "knobs": {
+  "ch": 16,
+  "gemv_gs": 16,
+  "kb": 4,
+  "moe_gs": 32,
+  "nsl": 48,
+  "qs": 2
+ },
+ "spec": {
+  "Qwen3-0.6B-4bit": {
+   "chip": "Apple M5",
+   "date": "2026-12-03",
+   "dknobs": {},
+   "k": [
+    1,
+    2,
+    3
+   ],
+   "round_ms_after": 36.4768842613379,
+   "round_ms_before": 37.93549176389078,
+   "tknobs": {
+    "ch": 32,
+    "moe_act": 24,
+    "moe_gs": 16,
+    "qs": 3
+   }
+  }
+ },
+ "tuned": {
+  "chip": "Apple M5",
+  "ctx": [
+   64,
+   512,
+   2000
+  ],
+  "date": "2026-12-03",
+  "ms_after": 16.19540318766135,
+  "ms_before": 16.65998933745129,
+  "stock_ms": 17.040340470293465
+ }
+}

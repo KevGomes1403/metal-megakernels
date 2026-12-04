@@ -1,0 +1,111 @@
+{
+ "date": "2026-12-03 17:32",
+ "failed": [],
+ "rows": [
+  {
+   "kind": "decode",
+   "model": "glm47-flash",
+   "case": "ctx64",
+   "agree": 32,
+   "n": 32,
+   "gap": 0.0,
+   "ties": 0,
+   "unstable": [],
+   "ok": true
+  },
+  {
+   "kind": "decode",
+   "model": "glm47-flash",
+   "case": "ctx512",
+   "agree": 32,
+   "n": 32,
+   "gap": 0.0,
+   "ties": 0,
+   "unstable": [],
+   "ok": true
+  },
+  {
+   "kind": "decode",
+   "model": "glm47-flash",
+   "case": "ctx2000",
+   "agree": 9,
+   "n": 32,
+   "gap": 0.0,
+   "ties": 0,
+   "unstable": [
+    [
+     19,
+     6.4375,
+     0.0
+    ]
+   ],
+   "ok": true
+  },
+  {
+   "kind": "decode",
+   "model": "glm47-flash",
+   "case": "probe0",
+   "agree": 8,
+   "n": 8,
+   "gap": 0.0,
+   "ties": 0,
+   "unstable": [],
+   "ok": true
+  },
+  {
+   "kind": "decode",
+   "model": "glm47-flash",
+   "case": "probe1",
+   "agree": 8,
+   "n": 8,
+   "gap": 0.0,
+   "ties": 0,
+   "unstable": [],
+   "ok": true
+  },
+  {
+   "kind": "decode",
+   "model": "glm47-flash",
+   "case": "probe2",
+   "agree": 8,
+   "n": 8,
+   "gap": 0.0,
+   "ties": 0,
+   "unstable": [],
+   "ok": true
+  },
+  {
+   "kind": "decode",
+   "model": "glm47-flash",
+   "case": "probe3",
+   "agree": 1,
+   "n": 8,
+   "gap": 0.0,
+   "ties": 0,
+   "unstable": [],
+   "ok": true
+  },
+  {
+   "kind": "decode",
+   "model": "glm47-flash",
+   "case": "probe4",
+   "agree": 8,
+   "n": 8,
+   "gap": 0.0,
+   "ties": 0,
+   "unstable": [],
+   "ok": true
+  },
+  {
+   "kind": "decode",
+   "model": "glm47-flash",
+   "case": "probe5",
+   "agree": 8,
+   "n": 8,
+   "gap": 0.0,
+   "ties": 0,
+   "unstable": [],
+   "ok": true
+  }
+ ]
+}

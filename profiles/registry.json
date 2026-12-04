@@ -1,0 +1,9 @@
+{
+ "models": {
+  "tinyllama-1.1b": [
+   "llama",
+   "models/mlx/TinyLlama-1.1B-Chat-v1.0-4bit"
+  ]
+ },
+ "pairs": {}
+}
