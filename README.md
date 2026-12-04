@@ -39,41 +39,128 @@ before and after.
 `docs/inkling_megakernel.html` explains the design: the grid, interpreter, barrier,
 pointer table and loop.
 
-## mkc: a megakernel compiler for decode
+## mkc: a megakernel compiler for decode and speculative decode
 
-`mkc/` turns "one persistent kernel per decode loop" into a reusable runtime: an op graph with
-byte-interval barrier derivation, an arena planner, a software grid barrier, dynamic work
-tickets, an on-GPU token loop, and profiling hooks (knockout, duplication, tap). Models are
-ports built on it; plan, design and measurements are in `docs/megakernel_compiler_plan.md`.
+`mkc/` turns "one persistent kernel per decode loop" into a reusable runtime: an op graph with byte-interval barrier derivation,
+an arena planner, a software grid barrier, dynamic work tickets, an on-GPU token loop, and profiling hooks (knockout,
+duplication, tap). Models are adapters on top of it, a harness judges and tunes them, and an agent works on what tuning cannot
+fix. Design, plan and measurements: `docs/megakernel_compiler_plan.md`.
 
-Batch-1 greedy decode on a base M5, interleaved A/B against stock `mlx_lm` with the same greedy
-tokens. Speedup = stock ms/token divided by mkc ms/token, so 1.10x means 10% faster than stock:
+### Results against stock MLX (base M5, batch 1, greedy)
 
-| Model | ctx 64 | ctx 512 | ctx 2000 | Byte floor (ms/token) |
-|---|---|---|---|---|
-| Qwen3.5-35B-A3B 4bit (gated DeltaNet hybrid MoE) | 1.09x | 1.09x | 1.07x | 14.0 |
-| gpt-oss-20b MXFP4 (sliding/full attention, sinks) | 1.11x | 1.11x | 1.10x | 15.35 |
-| Nemotron-3-Nano-30B-A3B (Mamba2 hybrid MoE) | 1.10x | 1.10x | 1.10x | 15.09 |
-| GLM-4.7-Flash 4bit (MLA + MoE) | 1.05x | 1.06x | 1.04x | 15.86 |
-| Qwen3-0.6B 4bit | 0.96x | 0.99x | | not a target (tiny model, slightly slower than stock) |
+Speedup = stock ms/token divided by mkc ms/token, so 1.10x means 10% faster than stock (higher is better). Rounds are
+interleaved and the figure is the median paired ratio; a case counts as faster only if it is at least 1.01x with its whole
+interquartile range above 1. Over 56 cases: **52 faster than stock, 4 ties, none slower.** These are the latest
+undisturbed results of each case on 2026-12-03, assembled from several runs, not one sweep (`results/scorecard/ledger.jsonl`;
+the Llama rows are from an interrupted run that did not reach the ledger).
 
-The byte floor is bytes read per token divided by the measured 127.5 GB/s GPU peak. Stock
-streams at 85-90% of that, mkc at ~95-98% on three of the four. Scope: batch-1 decode only,
-no prefill or speculation yet, and each model is a hand-written port (new ops where needed).
+| Decode | ctx 64 | ctx 512 | ctx 2000 |
+|---|---|---|---|
+| Qwen3-30B-A3B 4bit (128-expert MoE) | 1.041x | 1.048x | 1.050x |
+| gpt-oss-20b MXFP4 | 1.112x | 1.111x | 1.109x |
+| Nemotron-3-Nano-30B-A3B 4bit (Mamba2 hybrid MoE) | 1.116x | 1.112x | 1.105x |
+| Qwen3.5-35B-A3B 4bit (gated DeltaNet hybrid MoE) | 1.086x | 1.083x | 1.064x |
+| GLM-4.7-Flash 4bit (MLA + MoE) | 1.075x | 1.064x | 1.039x |
+| Llama-3.2-3B 4bit | 1.088x | 1.053x | 1.049x |
+| Qwen2.5-1.5B 4bit | 1.100x | 1.058x | 1.022x |
+| Qwen2.5-7B 4bit | 1.030x | 1.029x | 1.020x |
+| TinyLlama-1.1B 4bit (onboarded with `mkc onboard`) | 1.018x | 1.040x | 1.036x |
+| Qwen3-0.6B 4bit | 1.081x | 1.068x | 1.010x |
+| Qwen3-4B 4bit | 1.003x tie | 1.007x tie | 1.016x |
+| Qwen3-8B 4bit | 1.015x | 1.021x | 1.027x |
 
-    uv run python -m bench.mkc_vs_stock glm --ctx 64,512,2000     # interleaved A/B vs stock
-    uv run python -m bench.mkc_tune_arch qwen35 --sweep act1=16,24 # end-to-end knob sweep
-    uv run python -m bench.mkc_profile_arch nemotron --ko moe_gu   # knockout profile
-    uv run python -m bench.mkc_first_token gptoss --n 24           # next-token agreement
-    uv run python -m tests.test_mkc_glm --layers 0,1,2             # per-layer diff vs stock
+Dense models decode close to memory bandwidth in stock MLX already, so their margins are small. Decode tokens match stock's
+greedy tokens, or differ only where stock itself rates the two choices within 0.25 logits (fp32 summation order). One
+GLM-4.7-Flash position is excused and listed: stock rates our token 6.4 logits behind when fed the way it decodes, and level with
+its own when fed the same tokens another way.
 
-`<arch>` is one of `qwen3 qwen35 gptoss nemotron glm` (`bench/mkc_archs.py`).
+### Speculative decoding fused into one megakernel (dense and Qwen3-MoE targets)
+
+`mkc/spec.py` puts the draft and the verification of a speculation round in **one** persistent kernel: a 2-row first draft step,
+`k - 1` further draft steps, one T = k + 1 row verify pass over the target (every weight read once, `mkc/ops_mt.py`) and a
+control op that accepts the longest matching prefix and restarts the draft, all inside the GPU-side loop. Verify rows use the
+summation order of single-token steps, so the output is identical to mkc's plain greedy decode of the target.
+
+Compared with the best of `mlx_lm` plain and `mlx_lm` speculative with the same draft, each side at its best k in 1..3 for that
+prompt. ms per emitted token (the plain column is from a short screening pass, so where plain is best it can differ from the
+best column by about 1%):
+
+| Target + draft | Prompt | `mlx_lm` plain | `mlx_lm` best | mkc best | Speedup over `mlx_lm` best |
+|---|---|---|---|---|---|
+| Qwen3-4B + 0.6B | corpus text, ctx 700 | 20.1 | 12.1 | 11.9 | 1.021x |
+| | rewrite code | 20.2 | 15.1 | 14.7 | 1.031x |
+| | table of primes | 19.1 | 8.8 | 8.2 | 1.075x |
+| | summarize a README | 19.7 | 16.3 | 16.0 | 1.016x |
+| | free explanation | 19.0 | 15.0 | 14.2 | 1.058x |
+| Qwen3-8B + 0.6B | corpus text, ctx 700 | 35.9 | 20.3 | 19.1 | 1.065x |
+| | rewrite code | 35.7 | 20.6 | 20.8 | 0.995x tie |
+| | table of primes | 34.0 | 13.7 | 13.4 | 1.024x |
+| | summarize a README | 35.1 | 24.4 | 24.3 | 1.006x tie |
+| | free explanation | 34.1 | 23.2 | 22.3 | 1.044x |
+| Qwen2.5-7B + 1.5B | corpus text, ctx 700 | 34.8 | 19.0 | 17.2 | 1.109x |
+| | rewrite code | 33.8 | 23.0 | 21.7 | 1.069x |
+| | table of primes | 35.9 | 17.9 | 16.4 | 1.098x |
+| | summarize a README | 36.9 | 27.0 | 26.0 | 1.037x |
+| | free explanation | 34.1 | 24.2 | 22.6 | 1.070x |
+| Qwen3-30B-A3B (MoE) + 0.6B | corpus text, ctx 700 | 17.4 | 16.7 | 15.0 | 1.112x |
+| | rewrite code | 17.0 | 17.1 | 16.2 | 1.056x |
+| | table of primes | 16.0 | 13.7 | 11.2 | 1.220x |
+| | summarize a README | 16.7 | 16.9 | 16.0 | 1.057x (plain: drafting does not pay) |
+| | free explanation | 16.1 | 16.2 | 15.3 | 1.054x (plain: drafting does not pay) |
+
+**Mixture-of-experts targets.** A verify pass over several tokens reads every expert any of them routes to, so speculation pays
+less than on dense models. `mkc applicability` measures this on a model's real routing: with 3 verified tokens, gpt-oss-20b,
+Qwen3.5-35B, Nemotron-30B and GLM-4.7-Flash need 1.4 to 1.6 tokens per round to break even on weight bytes, and could reach at
+most 1.8x to 2.1x with a free, perfect drafter. Qwen3-30B-A3B is the one wired up, because the Qwen3-0.6B draft shares its
+vocabulary: `mkc/ops_moe.py` reads each expert once however many of the verified rows chose it, and the output is identical to
+plain decode (`tests/test_mkc_spec.py --target models/mlx/Qwen3-30B-A3B-4bit`). On the two prose prompts acceptance is too low,
+and the best option there is plain decode.
+
+Most of the gain over plain decoding comes from speculation itself, which `mlx_lm` also has; the last column is what the fused
+megakernel adds. What made it competitive: ticketed GEMV rows, bf16 verify activations with precomputed input sums, folding the
+first two draft steps into one 2-row step, and per-shape attention knobs. Fusion by itself was not the win.
+
+### The harness
+
+    uv run python -m mkc models                       # local models: under test, ready to onboard, or what is missing
+    uv run python -m mkc onboard models/mlx/X [--draft models/mlx/Y]   # register -> correctness gate -> tune -> score -> diagnose
+    uv run python -m mkc scorecard [--models a,b] [--kinds decode,spec] [--quick]
+    uv run python -m mkc tune <key> [--spec --ctx 700]                 # in-situ knob search -> profiles/<model>.json
+    uv run python -m mkc verify [--models a,b]                         # correctness gates only, no timing
+    uv run python -m mkc roofline <key>               # per op class: GB/s against the weight floor
+    uv run python -m mkc improve [--minutes 35]       # unattended: tune the worst case, keep only what the scorecard confirms
+    uv run python -m mkc applicability <keys>         # can speculation pay off for a target at all (bytes on real routing)
+
+- **Correctness first.** Decode is gated on stock's greedy tokens over several prompts, every position checked; speculation on
+  identity with plain decode and on identical replay of tokens and acceptance.
+- **Cheap re-evaluation.** A case whose compiled program and inputs are unchanged is not measured again; rounds stop once a
+  verdict is clear; the tuner skips candidates that compile to the same program.
+- **A shared laptop.** Rounds hit by a burst are dropped for both sides. If stock itself runs more than 6% slower than its
+  history on a case, the case is retried, then marked "not judged", and never cached or used to keep a tuning change.
+- **Limits of `improve`.** It only searches knobs that already exist. It does not choose the draft length `k`.
+
+### Scope and limits
+
+- Batch-1 greedy decode only; prefill is stock MLX.
+- Dense adapter (and its Qwen3-MoE subclass): Qwen3, Qwen2 / 2.5, Llama (Mistral untested); 4-bit group-64 affine weights, head dim 64 or 128, no MLP
+  biases, no tied unquantized embeddings. The other MoE and hybrid models are individual adapters.
+- Speculation: dense and Qwen3-MoE targets with a dense draft of the same vocabulary. Not for the gpt-oss, Qwen3.5, Nemotron or
+  GLM adapters (their expert blocks are separate, hybrids would need state rollback, and no matching draft is available
+  locally); verify is capped at 5 rows.
+- Tuned and measured on a base M5; other chips need a new grid and new profiles.
+
+    uv run python -m mkc qwen35 "Explain unified memory." --max-tokens 200   # chat: stock prefill, megakernel decode
+    uv run python -m mkc qwen3 "Explain a hash map." --model models/mlx/Qwen3-8B-4bit --draft models/mlx/Qwen3-0.6B-4bit --k 2
+    uv run python -m tests.test_mkc_harness                                  # the judge and the improve policy
+    uv run python -m tests.test_mkc_mt && uv run python -m tests.test_mkc_spec   # bit-identity gates
+    uv run python -m tests.test_mkc_glm --layers 0,1,2                       # per-layer diff vs stock
 
 ## Layout
 
 | Path | Contents |
 |---|---|
-| `mkc/` | the compiler: `core` (graph, planner, barriers), `passes`, `ops_*` (op libraries), `models/` (Qwen3, Qwen3.5, gpt-oss, Nemotron-H, GLM-4.7-Flash) |
+| `mkc/` | the compiler: `core` (graph, planner, barriers), `passes`, `generate` (prompt-to-text CLI/API), `spec` (fused draft + verify), `ops_*` (op libraries; `ops_mt` the T-row ops), `models/` (dense family, Qwen3.5, gpt-oss, Nemotron-H, GLM-4.7-Flash), `harness/` (cases, gates, scorecard, tuner, roofline, onboard, improve) |
+| `profiles/` | per-model tuning profiles written by the tuner, and the registry of onboarded models |
 | `tests/` | `test_mkc_*`: per-layer exactness vs stock mlx_lm, core/op checks |
 | `kernels/megakernel/` | Inkling persistent megakernel: `mk` (grid barrier with abort word, interpreter, pointer table, launcher), `model` (ops, program builder), `spec` (fused DSpark rounds) |
 | `kernels/inkling/` | fused MLX-path Inkling kernels: `prefill`, `decode_attn`, `decode_moe`, `attention`, `gemv`, `kvq` (int8 KV cache), `moe_prefill`, `offload` (SSD experts) |
@@ -108,10 +195,10 @@ after the process dies. The barrier's abort word exists for that reason; keep it
 
 ## Agent skills
 
-`.claude/skills/apple-megakernel-authoring` and `.claude/skills/apple-megakernel-optimization`
-hold the process and lessons from this work, written for coding agents (and people): grid
-and barrier design, rules for writing ops inside one shared kernel, knockout profiling,
-in-op ablations, a symptom -> cause table, measured M5 numbers, and helper scripts.
+`.claude/skills/mkc-optimization-loop` is the outer loop over the harness above. `.claude/skills/apple-megakernel-authoring` and
+`.claude/skills/apple-megakernel-optimization` hold the process and lessons from this work, written for coding agents (and
+people): grid and barrier design, rules for writing ops inside one shared kernel, knockout profiling, in-op ablations, a
+symptom -> cause table, measured M5 numbers, and helper scripts.
 
 ## Earlier work: Qwen3-30B-A3B characterization and MoE midfill kernel
 

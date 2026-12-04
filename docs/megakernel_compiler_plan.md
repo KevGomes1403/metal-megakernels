@@ -777,3 +777,80 @@ How it got there (first working version was 1.10x / 1.26x / 1.34x *slower*):
 | Qwen3-0.6B | ~parity (not a target) | | | | |
 
 Where the remaining time goes: Nemotron and gpt-oss are within 1.5-3% of the byte floor; Qwen3.5 ~5%; GLM ~15% (47 layers x ~13 barriers, MLA attention ~3-4.5 ms). A barrier itself costs ~0.8 us (all op bodies emptied: 0.31 ms for 373 barriers); the rest of the "barrier overhead" is per-phase ramp-up (first weight loads at DRAM latency) and tail imbalance (~4 us per phase), which only cross-barrier weight prefetch or fewer phases can remove.
+
+## Speculative decoding in one megakernel (2026-12-02): Qwen3 dense, draft + verify fused
+
+**What was built.** A speculation round is one pass over one instruction stream: `k` draft steps (an unrolled single-token net, or the
+in-kernel n-gram matcher `ngram_draft`), the draft's KV-fill step (layers only, no LM head: after a fully accepted round the draft needs
+the KV of its last draft token), a `T = k + 1` row target verify (`ops_mt`: embed, rmsnorm, GEMV / GLU / LM head, qkv_post, attention
+pass 1 and 2, all T-row), and `spec_accept` (per-row argmax over the LM-head partials, longest matching draft prefix, emit m + 1 tokens,
+advance position and pending token, restart the draft state). The GPU-side loop repeats rounds until `st[2] >= n`. No KV rollback is needed for
+attention-only nets: positions past the accepted prefix are rewritten before they are read.
+
+**Compiler pieces.** (1) `Qwen3Net(g, model, cache, prefix)` binds a model to any `Graph` under a name prefix and emits `step()` or
+`verify(T)`; the plain decoder is a thin wrapper, so several models share one graph and one arena. (2) `passes.schedule_levels`
+(`Graph(schedule="levels")`): reorder instructions by dependency depth over logical tensor ranges, before memory planning (so arena
+aliasing cannot create false dependencies); independent chains (the draft's KV-fill step and the verify pass) land in the same level and
+`derive_barriers` merges them into one window. Barriers 922 -> 726 on the 4B + 0.6B program. (3) Control ops as ordinary `OpDef`s.
+
+**Correctness gate.** Verify rows reproduce the single-token ops bit for bit (same k order, same fp32 accumulation, same bf16 rounding
+points), so the speculative output must equal the target's plain mkc greedy decode exactly: `tests/test_mkc_mt.py` (each T-row op vs T
+single-token ops), `tests/test_mkc_spec.py` (end to end, draft == target and the 0.6B draft, k = 1..3, two prompt lengths).
+Subtle point found by the gate: the lanes-per-row (`gs`) of a GEMV fixes its summation order, so each verify GEMV must use the `gs` of its
+single-token counterpart; rows per worker (`rps`) and active simdgroups are free.
+
+**Verify GEMV performance (bench/mkc_mt_micro.py, 4096 x 12288 q4, effective GB/s of weights, distinct weights per instance).** One row per
+worker (the single-token structure) re-loads and unpacks `x` for every weight row: 119 (T=1), 114 (2), 92 (3), 74 (4), 62 (5). Two weight
+rows per worker share each `x` load, and an fp32 copy of `x` removes the per-weight unpack: 119, 116 (3), 102 (4), 87 (5). Four rows per worker and
+T >= 6 spill registers (62 -> 27 GB/s). Two-stream GLU needs one row per worker. The FMA formulation is ALU-bound from T = 4 (decode about
+3 ops per weight plus T FMAs against a budget of about 7 at 127 GB/s), so larger T needs `simdgroup_matrix`, which cannot be bit-identical to the
+single-token path.
+
+**Results against the like-for-like baseline** (greedy, batch 1, base M5, min of interleaved reps, `bench/mkc_spec_tasks.py`;
+`mlx_lm.speculative_generate_step` with the same 0.6B draft and k). The fused kernel is **slower than `mlx_lm` speculative** in all
+24 (prompt, k in 1..3) cases on the 8B and 4B targets, by 1.04x to 1.30x. Best k per side, ms/token: 8B corpus text ctx 700:
+stock plain 36.1, stock speculative 20.5, ours 23.7; 8B table prompt: 34.9, 14.0, 17.9; 4B corpus text ctx 700: 20.3, 12.4, 14.1.
+Ours beats stock *plain* decoding by 1.14x to 1.95x, which measures speculation, not fusion. Tokens per round match within a few
+percent. Our outputs equal plain greedy decoding; stock speculative departed from stock/mkc plain greedy on several prompts (on the
+8B corpus prompts, where stock plain and mkc plain agree on all 97 tokens).
+
+**Where the gap is (partly measured).** Stock 8B forward over T new tokens: 35.9, 37.2, 38.4, 41.1, 42.1 ms for T = 1..5, so extra
+verify rows are very cheap in MLX. At k = 2 (corpus, ctx 700) a stock round is about 48.7 ms and ours 55.4 ms. An earlier knockout
+profile put our verify near 39 ms (close to stock's 3-row forward) and our draft half near 15 ms, although three standalone mkc 0.6B
+steps cost about 10.4 ms. So the first suspect is the draft inside the fused kernel (unexplained); the second is the verify at T >= 4,
+where our FMA GEMV becomes ALU-bound while stock's marginal row stays cheap. Plain mkc on these dense targets is also slower than
+stock (8B 39-40 vs 35-36 ms).
+
+**A correction.** An earlier version of this section reported 1.05x to 1.50x "faster than stock". Those compared against stock
+*plain* decoding. The chat-task figures were also measured with a bug: `spec_accept` advanced the draft's position twice. Output stayed
+lossless (the target verifies everything), so the identity gate passed; only acceptance dropped. `tests/test_mkc_spec.py` now also
+requires that a draft equal to the target is accepted fully in every round.
+
+**Verdict.** Fusing draft and verify into one kernel works and is correct, but it is not a speed win on dense Qwen3: removing
+launch and host overhead buys less than what is lost in the draft and verify execution.
+
+**Not done.** MoE / hybrid (GDN, Mamba) targets: needs expert-union-aware T-row MoE ops and per-step recurrent-state snapshots with
+rollback; tensor-unit verify GEMV for T > 4; 2-row draft catch-up instead of the KV-fill step (about 5%); adaptive k; sampling
+(temperature / top-p) acceptance; tuning plain mkc for dense 4096-hidden models.
+
+## Harness and outer loop (2026-12-03): what of section 11 is built
+
+Built (`mkc/harness/`): frozen cases and prompts; correctness gates; paired interleaved judge with early stopping; result
+fingerprints (compiled program + inputs + judge), so only changed programs are re-measured; disturbance detection against stock's
+own history; coordinate-descent tuner over the adapters' typed knobs, with an end-to-end confirmation before a profile is saved;
+roofline; `onboard` (new model -> gate, tune, score, diagnose) and `improve` (tune the worst case, keep only what the scorecard
+confirms, remember dead ends). The structural-edit step is an agent following `.claude/skills/mkc-optimization-loop`; the static
+checkers, sandbox and rediscovery benchmark of section 11 are not built.
+
+Generalization tests so far: Qwen2.5 and Llama 3.2 through the dense adapter (attention biases, rope frequency table, float16
+mode), then TinyLlama (64-wide heads, unquantized embedding) through `onboard`. Each needed an adapter or op change, then the
+tuner alone brought it from behind stock (0.83x, 0.92x) to ahead.
+
+What did not work, or misled:
+- Minimum-of-rounds verdicts flipped with session drift; replaced by the paired ratio with its interquartile range.
+- Measurements taken while the laptop was in use inflated and deflated ratios (stock 15-25% slow on some cases, speedups up to
+  1.13x that did not reproduce), with the GPU health check passing before and after.
+- Accepting single tuning steps without an end-to-end confirmation saved a profile that gained nothing.
+- Level scheduling does nothing on dense models (their programs are strictly serial).
+- Ledger rows from older judge versions mix with newer ones; results quoted in the README are per-case latest, not one sweep.
+
